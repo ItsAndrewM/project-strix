@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { PROBE_BUDGET_MS, run, runSlice, WINDOW_BUDGET_MS } from "../src/jobs.ts"
+import { dataPacketsOf, PROBE_BUDGET_MS, run, runSlice, WINDOW_BUDGET_MS } from "../src/jobs.ts"
 
 const node = (script: string, deadline: number) => run(process.execPath, ["-e", script], deadline)
 
@@ -55,6 +55,41 @@ describe("runSlice", () => {
     const request = { sources: ["https://x/y.mp4"], crop: null, windows: [] }
     await runSlice(request, (progress) => emitted.push(progress), controller.signal)
     expect(emitted).toEqual([])
+  })
+})
+
+describe("dataPacketsOf", () => {
+  const packets = (listing: string, bytes: number[]) =>
+    dataPacketsOf(listing, Uint8Array.from(bytes)).map(({ ptsMs, bytes: cut }) => ({ ptsMs, bytes: [...cut] }))
+
+  it.for<[string, string, number[], Array<{ ptsMs: number; bytes: number[] }>]>([
+    [
+      "cuts packets by the listed sizes",
+      "0.000000,3\n0.500000,2\n",
+      [1, 2, 3, 4, 5],
+      [
+        { ptsMs: 0, bytes: [1, 2, 3] },
+        { ptsMs: 500, bytes: [4, 5] },
+      ],
+    ],
+    [
+      "skips a packet with no time and keeps the cut aligned",
+      "0.000000,2\nN/A,1\n,1\n1.000000,1\n",
+      [1, 2, 9, 8, 7],
+      [
+        { ptsMs: 0, bytes: [1, 2] },
+        { ptsMs: 1000, bytes: [7] },
+      ],
+    ],
+  ])("%s", ([, listing, bytes, expected]) => {
+    expect(packets(listing, bytes)).toEqual(expected)
+  })
+
+  it.for<[string, string, number[], string]>([
+    ["refuses bytes that do not match the listing", "0.000000,3\n", [1, 2], "add up to 3 bytes but ffmpeg wrote 2"],
+    ["refuses a size that is not a number", "0.000000,abc\n", [1], "unreadable data packet size"],
+  ])("%s", ([, listing, bytes, message]) => {
+    expect(() => packets(listing, bytes)).toThrow(message)
   })
 })
 

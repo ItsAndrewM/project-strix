@@ -217,19 +217,21 @@ export async function runSlice(req: SliceRequest, emit: (p: SliceProgress) => vo
 
 export const dataPacketsOf = (listing: string, bytes: Uint8Array): DataPacket[] => {
   let offset = 0
-  return listing
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => {
-      const [time = "", size = ""] = line.trim().split(",")
-      const [ptsMs, length] = [Math.round(Number(time) * 1000), Number(size)]
-      if (!Number.isFinite(ptsMs) || !Number.isInteger(length) || length < 0) {
-        throw new Error(`unreadable data packet line: ${line.slice(0, 80)}`)
-      }
-      const packet = { ptsMs, bytes: bytes.subarray(offset, offset + length) }
-      offset += length
-      return packet
-    })
+  const packets: DataPacket[] = []
+  for (const line of listing.split("\n").filter((entry) => entry.trim() !== "")) {
+    const [time = "", size = ""] = line.trim().split(",")
+    const length = size.trim() === "" ? Number.NaN : Number(size)
+    if (!Number.isInteger(length) || length < 0) throw new Error(`unreadable data packet size: ${line.slice(0, 80)}`)
+    const seconds = time.trim() === "" ? Number.NaN : Number(time)
+    if (Number.isFinite(seconds)) {
+      packets.push({ ptsMs: Math.round(seconds * 1000), bytes: bytes.subarray(offset, offset + length) })
+    }
+    offset += length
+  }
+  if (offset !== bytes.length) {
+    throw new Error(`data packet sizes add up to ${offset} bytes but ffmpeg wrote ${bytes.length}`)
+  }
+  return packets
 }
 
 export async function runData(req: DataRequest, emit: (p: DataProgress) => void, stop = NEVER): Promise<void> {
