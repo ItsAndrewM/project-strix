@@ -8,11 +8,11 @@ import {
   TIMING_PRESETS,
 } from "@strix/contracts"
 
-export type FieldName = "name" | `${Side}Name` | `${Side}Jersey` | `${Side}Roster` | "url"
+export type FieldName = "name" | `${Side}Name` | `${Side}Jersey` | `${Side}Roster` | "urls"
 
 export type FieldErrors = Partial<Record<FieldName, string>>
 
-export type Built = { readonly game: NewGame; readonly url: string } | { readonly errors: FieldErrors }
+export type Built = { readonly game: NewGame; readonly urls: VideoUrls } | { readonly errors: FieldErrors }
 
 const MAX_JERSEY = 99
 const REQUIRED = "Required"
@@ -31,9 +31,21 @@ export const parseRoster = (text: string): number[] | null => {
   return entries.every(isJersey) ? entries.map(Number) : null
 }
 
-export const parseVideoUrl = (text: string): string | null => {
-  const url = URL.parse(text.trim())
+const parseVideoUrl = (text: string): string | null => {
+  const url = URL.parse(text)
   return url !== null && (url.protocol === "http:" || url.protocol === "https:") ? url.href : null
+}
+
+export type VideoUrls = readonly [string, ...string[]]
+
+export const parseVideoUrls = (text: string): VideoUrls | null => {
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+  const urls = lines.map(parseVideoUrl)
+  const [first, ...rest] = urls
+  return first == null || !rest.every((url) => url !== null) ? null : [first, ...rest]
 }
 
 const read = (form: FormData, field: FieldName) => String(form.get(field) ?? "").trim()
@@ -54,11 +66,11 @@ export const buildNewGame = (form: FormData, mode: ManualMode, level: Level): Bu
   if (name === "") errors.name = REQUIRED
   const home = team(form, "home", errors)
   const away = team(form, "away", errors)
-  const url = parseVideoUrl(read(form, "url"))
-  if (url === null) errors.url = BAD_URL
-  if (url === null || Object.keys(errors).length > 0) return { errors }
+  const urls = parseVideoUrls(read(form, "urls"))
+  if (urls === null) errors.urls = BAD_URL
+  if (urls === null || Object.keys(errors).length > 0) return { errors }
   return {
     game: { name, home, away, mode, level, thresholds: DEFAULT_THRESHOLDS, timing: TIMING_PRESETS[level] },
-    url,
+    urls,
   }
 }

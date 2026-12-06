@@ -28,7 +28,7 @@ const readJson = async (req: IncomingMessage): Promise<JsonValue> => {
 
 const probe = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
   const request = decodeProbeRequest(await readJson(req))
-  if (request === null) return sendJson(res, 400, { error: "expected { source, frameAtMs }" })
+  if (request === null) return sendJson(res, 400, { error: "expected { sources, frameAtMs }" })
   try {
     sendJson(res, 200, await runProbe(request))
   } catch (cause) {
@@ -39,7 +39,7 @@ const probe = async (req: IncomingMessage, res: ServerResponse): Promise<void> =
 const slice = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
   const stop = abortOnDisconnect(res)
   const request = decodeSliceRequest(await readJson(req))
-  if (request === null) return sendJson(res, 400, { error: "expected { source, crop, windows }" })
+  if (request === null) return sendJson(res, 400, { error: "expected { sources, crop, windows }" })
   const emit = (progress: SliceProgress): void => {
     if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson" })
     res.write(`${JSON.stringify(progress)}\n`)

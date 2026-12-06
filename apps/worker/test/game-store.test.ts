@@ -82,8 +82,8 @@ describe("the game store", () => {
         .map(({ name }) => name),
       applied: sql.exec<{ name: string }>("SELECT name FROM _migrations ORDER BY id").toArray(),
     }))
-    expect(tables).toEqual(["_migrations", "answers", "clips", "events", "game", "scoresheets"])
-    expect(applied).toEqual([{ name: "0001-game" }, { name: "0002-scoresheets" }])
+    expect(tables).toEqual(["_migrations", "answers", "clips", "events", "game", "recordings", "scoresheets"])
+    expect(applied).toEqual([{ name: "0001-game" }, { name: "0002-scoresheets" }, { name: "0003-recordings" }])
   })
 
   it("stores the game the create RPC is given, twice without error", async () => {

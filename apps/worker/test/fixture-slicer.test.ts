@@ -17,7 +17,7 @@ const windowFor = (gameId: string, index: number): SliceWindow => ({
 })
 
 const requestFor = (gameId: string, indexes: readonly number[]): SliceRequest => ({
-  source: `r2://originals/${gameId}.mp4`,
+  sources: [`r2://originals/${gameId}.mp4`],
   crop: null,
   windows: indexes.map((index) => windowFor(gameId, index)),
 })
@@ -35,7 +35,7 @@ const keysUnder = async (prefix: string) =>
 
 describe("fixtureSlicer", () => {
   it("probes to the committed probe fixture", async () => {
-    const result = await fixtureSlicer(env.BUCKET).probe({ source: "r2://originals/g.mp4", frameAtMs: 0 })
+    const result = await fixtureSlicer(env.BUCKET).probe({ sources: ["r2://originals/g.mp4"], frameAtMs: 0 })
     expect(result).toEqual(probeFixture)
     expect(result.durationMs).toBe(75_000)
     const jpeg = Uint8Array.from(atob(result.frameJpegBase64), (char) => char.charCodeAt(0))
@@ -93,13 +93,15 @@ describe("fixtureSlicer", () => {
 
 describe("slicerFor in the fixture environment", () => {
   it("returns the fixture slicer", async () => {
-    const result = await (await slicerFor(env, "g", 0)).probe({ source: "r2://originals/g.mp4", frameAtMs: 0 })
+    const result = await (await slicerFor(env, "g", 0)).probe({ sources: ["r2://originals/g.mp4"], frameAtMs: 0 })
     expect(result).toEqual(probeFixture)
   })
 
   it("fails the probe when FIXTURES_FAIL_PROBE is set", async () => {
     const slicer = await slicerFor({ ...env, FIXTURES_FAIL_PROBE: "1" }, "g", 0)
-    await expect(slicer.probe({ source: "r2://originals/g.mp4", frameAtMs: 0 })).rejects.toThrow("fixture probe failed")
+    await expect(slicer.probe({ sources: ["r2://originals/g.mp4"], frameAtMs: 0 })).rejects.toThrow(
+      "fixture probe failed",
+    )
   })
 
   it("fails the slice after FIXTURES_FAIL_SLICE_AFTER clips", async () => {

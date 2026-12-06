@@ -13,7 +13,7 @@ test("creates a game from a url, slices it and classifies its clips", async ({ p
   await page.getByRole("button", { name: "Auto", exact: true }).click()
   await page.getByLabel("Level").click()
   await page.getByRole("option", { name: "Junior / pro" }).click()
-  await page.getByLabel("Video URL").fill("https://example.com/game.mp4")
+  await page.getByLabel("Video URLs").fill("https://example.com/game.mp4")
   await page.getByRole("button", { name: "Create game" }).click()
 
   await expect(page).toHaveURL(/\/games\/[^/]+$/u)

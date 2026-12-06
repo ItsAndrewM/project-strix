@@ -135,7 +135,43 @@ export const forgetClips = (sql: SqlStorage): void => {
   sql.exec("DELETE FROM answers")
   sql.exec("DELETE FROM events")
   sql.exec("DELETE FROM clips")
+  sql.exec("DELETE FROM recordings")
 }
+
+export type RecordingData = "pending" | "done" | "none" | "failed"
+
+export interface RecordingRow {
+  readonly index: number
+  readonly durationMs: number
+  readonly wallAtZeroMs: number | null
+  readonly gameIdInVideo: number | null
+  readonly data: RecordingData
+}
+
+export const saveRecordings = (sql: SqlStorage, durations: ReadonlyArray<number>): void => {
+  sql.exec("DELETE FROM recordings")
+  for (const [index, durationMs] of durations.entries()) {
+    sql.exec("INSERT INTO recordings (idx, duration_ms, data) VALUES (?, ?, 'pending')", index, durationMs)
+  }
+}
+
+export const readRecordings = (sql: SqlStorage): ReadonlyArray<RecordingRow> =>
+  sql
+    .exec<{
+      idx: number
+      duration_ms: number
+      wall_at_zero_ms: number | null
+      game_id_in_video: number | null
+      data: RecordingData
+    }>("SELECT idx, duration_ms, wall_at_zero_ms, game_id_in_video, data FROM recordings ORDER BY idx")
+    .toArray()
+    .map((row) => ({
+      index: row.idx,
+      durationMs: row.duration_ms,
+      wallAtZeroMs: row.wall_at_zero_ms,
+      gameIdInVideo: row.game_id_in_video,
+      data: row.data,
+    }))
 
 export const saveUnslicedWindow = (sql: SqlStorage, window: Window): boolean =>
   sql.exec(

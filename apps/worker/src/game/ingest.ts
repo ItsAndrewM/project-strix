@@ -14,7 +14,7 @@ import type { Urls } from "../r2/presign.ts"
 import type { Slicer } from "../slicer/slicer.ts"
 import type { Publish } from "./publish.ts"
 import { queueRanges, runRanges, SLICING_CHECK_MS } from "./ranges.ts"
-import { changeGame, forgetClips, readGame } from "./store.ts"
+import { changeGame, forgetClips, readGame, saveRecordings } from "./store.ts"
 
 export interface ActiveJob {
   readonly slot: number
@@ -85,22 +85,27 @@ const settleProbe = (storage: DurableObjectStorage, attempt: ProbeAttempt, chang
   return changeGame(storage.sql, change)
 }
 
-const probe = async (deps: IngestDeps, source: string, attempt: ProbeAttempt): Promise<Game> => {
+const probe = async (deps: IngestDeps, sources: string[], attempt: ProbeAttempt): Promise<Game> => {
   const { storage } = deps.ctx
   try {
-    const result = await (await deps.slicer(0)).probe({ source, frameAtMs: PROBE_FRAME_AT_MS })
+    const result = await (await deps.slicer(0)).probe({ sources, frameAtMs: PROBE_FRAME_AT_MS })
     if (!isCurrent(storage, attempt)) return existingGame(storage.sql)
     await deps.env.BUCKET.put(probeKey(deps.gameId), bytesOf(result.frameJpegBase64), {
       httpMetadata: { contentType: "image/jpeg" },
     })
+    saveRecordings(
+      storage.sql,
+      result.recordings.map(({ durationMs }) => durationMs),
+    )
     return settleProbe(storage, attempt, (game) => ({ ...game, status: "created", durationMs: result.durationMs }))
   } catch (cause) {
     return settleProbe(storage, attempt, (game) => ({ ...game, status: "failed", failure: messageOf(cause) }))
   }
 }
 
-export const setSource = async (deps: IngestDeps, url: string): Promise<Game> => {
-  if (!isWebUrl(url)) throw invalid("url")
+export const setSource = async (deps: IngestDeps, urls: ReadonlyArray<string>): Promise<Game> => {
+  const [first, ...rest] = urls
+  if (first === undefined || !urls.every(isWebUrl)) throw invalid("url")
   const { storage } = deps.ctx
   if (!SOURCE_SETTABLE.has(existingGame(storage.sql).status)) throw invalid("status")
   await forgetAttempt(deps)
@@ -110,12 +115,12 @@ export const setSource = async (deps: IngestDeps, url: string): Promise<Game> =>
     ...game,
     status: "probing",
     failure: null,
-    source: { kind: "url", url },
+    source: { kind: "urls", urls: [first, ...rest] },
     durationMs: null,
   }))
   await storage.setAlarm(attempt.probingSince + PROBE_TIMEOUT_MS)
   await deps.publish(["game", "clips", "events"])
-  const probed = await probe(deps, url, attempt)
+  const probed = await probe(deps, [...urls], attempt)
   await deps.publish(["game"])
   return probed
 }

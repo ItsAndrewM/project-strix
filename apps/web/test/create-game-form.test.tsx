@@ -7,7 +7,7 @@ import { CreateGameForm } from "../src/features/games/create-game-form.tsx"
 afterEach(cleanup)
 
 const setup = () => {
-  const onSubmit = vi.fn<(game: NewGame, url: string) => void>()
+  const onSubmit = vi.fn<(game: NewGame, urls: ReadonlyArray<string>) => void>()
   render(<CreateGameForm onSubmit={onSubmit} pending={false} />)
   return { onSubmit, user: userEvent.setup() }
 }
@@ -20,7 +20,7 @@ const fillGame = async (user: ReturnType<typeof userEvent.setup>, homeRoster: st
   await user.type(screen.getByLabelText("Away team"), "Hawks")
   await user.type(screen.getByLabelText("Away jersey"), "black")
   await user.type(screen.getByLabelText("Away roster"), "9")
-  await user.type(screen.getByLabelText("Video URL"), "https://video.example.test/game.mp4")
+  await user.type(screen.getByLabelText("Video URLs"), "https://video.example.test/game.mp4")
 }
 
 describe("CreateGameForm", () => {
@@ -38,7 +38,7 @@ describe("CreateGameForm", () => {
         thresholds: DEFAULT_THRESHOLDS,
         timing: TIMING_PRESETS["junior-pro"],
       },
-      "https://video.example.test/game.mp4",
+      ["https://video.example.test/game.mp4"],
     )
   })
 
@@ -68,8 +68,8 @@ describe("CreateGameForm", () => {
   it("rejects a video URL that isn't http or https", async () => {
     const { onSubmit, user } = setup()
     await fillGame(user, "7")
-    await user.clear(screen.getByLabelText("Video URL"))
-    await user.type(screen.getByLabelText("Video URL"), "ftp://video.example.test/game.mp4")
+    await user.clear(screen.getByLabelText("Video URLs"))
+    await user.type(screen.getByLabelText("Video URLs"), "ftp://video.example.test/game.mp4")
     await user.click(screen.getByRole("button", { name: "Create game" }))
     expect(screen.getByText("Enter an http or https URL")).toBeTruthy()
     expect(onSubmit).not.toHaveBeenCalled()
@@ -78,7 +78,7 @@ describe("CreateGameForm", () => {
   it("shows the error it is given", () => {
     render(
       <CreateGameForm
-        onSubmit={vi.fn<(game: NewGame, url: string) => void>()}
+        onSubmit={vi.fn<(game: NewGame, urls: ReadonlyArray<string>) => void>()}
         pending={false}
         error="Home team name is invalid"
       />,

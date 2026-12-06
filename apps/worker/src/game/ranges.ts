@@ -20,7 +20,7 @@
  * game never asks for more containers than it runs ranges at once. Every window a job reports touches the range's
  * `progressAt`, which is what the timeout watches.
  */
-import type { Clip, Rendition } from "@strix/contracts"
+import type { Clip, Rendition, Source } from "@strix/contracts"
 import { type Range, rangesFor, type Window } from "@strix/domain"
 import { logRangeFailure, logRangeResumed, logRangeRetry, logWindowFailure } from "../logs.ts"
 import type { SliceProgress, SliceRequest, SliceWindow } from "../slicer/protocol.ts"
@@ -117,15 +117,15 @@ const putsFor = async (deps: IngestDeps, index: number): Promise<SliceWindow["pu
   return { "model-480": model480, "model-720": model720, view }
 }
 
+const sourcesOf = async (deps: IngestDeps, source: Source): Promise<string[]> => {
+  if (source.kind === "upload") return [await deps.urls.get(source.key)]
+  return source.kind === "url" ? [source.url] : [...source.urls]
+}
+
 const sliceRequestFor = async (deps: IngestDeps, range: Range): Promise<SliceRequest> => {
   const game = readGame(deps.ctx.storage.sql)
   if (game?.source == null) throw new Error("a started game has no source")
-  const source =
-    game.source.kind === "upload"
-      ? await deps.urls.get(game.source.key)
-      : game.source.kind === "url"
-        ? game.source.url
-        : game.source.urls[0]
+  const sources = await sourcesOf(deps, game.source)
   const windows = await Promise.all(
     range.windows.map(async ({ index, startMs, durationMs }) => ({
       index,
@@ -134,7 +134,7 @@ const sliceRequestFor = async (deps: IngestDeps, range: Range): Promise<SliceReq
       puts: await putsFor(deps, index),
     })),
   )
-  return { source, crop: game.crop, windows }
+  return { sources, crop: game.crop, windows }
 }
 
 const windowOf = (range: Range, index: number): Window => {

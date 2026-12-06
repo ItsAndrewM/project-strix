@@ -52,7 +52,7 @@ describe("runSlice", () => {
     const controller = new AbortController()
     controller.abort()
     const emitted: unknown[] = []
-    const request = { source: "https://x/y.mp4", crop: null, windows: [] }
+    const request = { sources: ["https://x/y.mp4"], crop: null, windows: [] }
     await runSlice(request, (progress) => emitted.push(progress), controller.signal)
     expect(emitted).toEqual([])
   })

@@ -7,7 +7,7 @@ const fixture: JsonValue = JSON.parse(readFileSync(new URL("../fixtures/slice-re
 const PUTS = { "model-480": "a", "model-720": "b", view: "c" }
 
 const sliceRequest = (overrides: { readonly [key: string]: JsonValue }): JsonValue => ({
-  source: "https://x/y.mp4",
+  sources: ["https://x/y.mp4"],
   crop: null,
   windows: [],
   ...overrides,
@@ -22,11 +22,13 @@ describe("decodeSliceRequest", () => {
   })
 
   it("accepts a null crop and no windows", () => {
-    expect(decodeSliceRequest(sliceRequest({}))).toEqual({ source: "https://x/y.mp4", crop: null, windows: [] })
+    expect(decodeSliceRequest(sliceRequest({}))).toEqual({ sources: ["https://x/y.mp4"], crop: null, windows: [] })
   })
 
   it.each([
-    ["a missing source", { source: null }],
+    ["a missing source list", { sources: null }],
+    ["an empty source list", { sources: [] }],
+    ["a source list holding a number", { sources: ["https://x/y.mp4", 1] }],
     ["a crop missing its height", { crop: { x: 0, y: 0, width: 400 } }],
     ["a fractional crop", { crop: { x: 0.5, y: 0, width: 400, height: 60 } }],
     ["a crop with no width", { crop: { x: 0, y: 0, width: 0, height: 60 } }],
@@ -51,16 +53,16 @@ describe("decodeSliceRequest", () => {
 
 describe("decodeProbeRequest", () => {
   it("decodes a source and frame offset", () => {
-    expect(decodeProbeRequest({ source: "https://x/y.mp4", frameAtMs: 1000 })).toEqual({
-      source: "https://x/y.mp4",
+    expect(decodeProbeRequest({ sources: ["https://x/y.mp4"], frameAtMs: 1000 })).toEqual({
+      sources: ["https://x/y.mp4"],
       frameAtMs: 1000,
     })
   })
 
   it.each([
-    ["a numeric source", { source: 1, frameAtMs: 1000 }],
-    ["a missing frame offset", { source: "https://x/y.mp4" }],
-    ["a string frame offset", { source: "https://x/y.mp4", frameAtMs: "1000" }],
+    ["a numeric source", { sources: 1, frameAtMs: 1000 }],
+    ["a missing frame offset", { sources: ["https://x/y.mp4"] }],
+    ["a string frame offset", { sources: ["https://x/y.mp4"], frameAtMs: "1000" }],
   ])("rejects %s", (_, body) => {
     expect(decodeProbeRequest(body)).toBeNull()
   })

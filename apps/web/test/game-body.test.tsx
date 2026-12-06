@@ -62,7 +62,7 @@ describe("GameBody", () => {
     const { requests, queryClient, user } = renderBody(failedGame, probing)
     expect(screen.getByRole("alert").textContent).toContain("no slicer capacity: try again in a few minutes")
 
-    await user.type(screen.getByLabelText("Video URL"), VIDEO)
+    await user.type(screen.getByLabelText("Video URLs"), VIDEO)
     await user.click(screen.getByRole("button", { name: "Use this video" }))
 
     await vi.waitFor(() => expect(queryClient.getQueryData(gamesKeys.one("g1"))).toMatchObject({ status: "probing" }))
@@ -72,15 +72,26 @@ describe("GameBody", () => {
     expect(await request?.json()).toEqual({ urls: [VIDEO] })
   })
 
+  it("sends every video URL in order", async () => {
+    const { requests, user } = renderBody(failedGame, probing)
+    const second = "https://video.example.test/game-2.mp4"
+
+    await user.type(screen.getByLabelText("Video URLs"), `${VIDEO}{Enter}{Enter}${second}`)
+    await user.click(screen.getByRole("button", { name: "Use this video" }))
+
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+    expect(await requests[0]?.json()).toEqual({ urls: [VIDEO, second] })
+  })
+
   it("asks for a video source on a created game that has none", () => {
     renderBody({ ...failedGame, status: "created", failure: null, source: null, durationMs: null }, probing)
     expect(screen.getByText("No video yet")).toBeTruthy()
-    expect(screen.getByLabelText("Video URL")).toBeTruthy()
+    expect(screen.getByLabelText("Video URLs")).toBeTruthy()
   })
 
   it("refuses a URL that isn't http or https without asking the server", async () => {
     const { requests, user } = renderBody(failedGame, probing)
-    await user.type(screen.getByLabelText("Video URL"), "ftp://video.example.test/game.mp4")
+    await user.type(screen.getByLabelText("Video URLs"), "ftp://video.example.test/game.mp4")
     await user.click(screen.getByRole("button", { name: "Use this video" }))
 
     expect(screen.getByText("Enter an http or https URL")).toBeTruthy()
@@ -93,7 +104,7 @@ describe("GameBody", () => {
       { status: 400 },
     )
     const { user } = renderBody(failedGame, () => refusal)
-    await user.type(screen.getByLabelText("Video URL"), VIDEO)
+    await user.type(screen.getByLabelText("Video URLs"), VIDEO)
     await user.click(screen.getByRole("button", { name: "Use this video" }))
 
     expect(await screen.findByText("Check the video URL.")).toBeTruthy()

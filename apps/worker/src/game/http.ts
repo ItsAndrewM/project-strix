@@ -22,7 +22,7 @@ import { countsOf, mergedEventsOf, readClips, readGame } from "./store.ts"
 
 export interface GameActions {
   refreshScoresheet(): Promise<PlacedScoresheet>
-  setSource(url: string): Promise<Game>
+  setSource(urls: ReadonlyArray<string>): Promise<Game>
   start(crop: Crop | null): Promise<Game>
 }
 
@@ -79,7 +79,7 @@ const gamesHandlers = (sql: SqlStorage, actions: GameActions) =>
       .handleRaw("listGames", () => Effect.sync(notFoundResponse))
       .handleRaw("createGame", () => Effect.sync(notFoundResponse))
       .handle("getGame", () => Effect.map(existingGame(sql), (game) => ({ ...game, counts: countsOf(sql) })))
-      .handle("setSource", ({ payload }) => acted(() => actions.setSource(payload.urls[0])))
+      .handle("setSource", ({ payload }) => acted(() => actions.setSource(payload.urls)))
       .handle("startGame", ({ payload }) => acted(() => actions.start(payload.crop))),
   )
 

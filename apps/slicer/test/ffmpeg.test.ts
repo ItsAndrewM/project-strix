@@ -12,6 +12,7 @@ import {
 import type { Rendition } from "../src/protocol.ts"
 
 const SOURCE = "https://x/y.mp4"
+const FILE = { kind: "file", path: SOURCE } as const
 const WINDOW = { index: 3, startMs: 75_000, durationMs: 30_000 }
 const CROP = { x: 0, y: 0, width: 400, height: 60 }
 const BLIND = "drawbox=x=0:y=0:w=400:h=60:color=black:t=fill"
@@ -26,7 +27,7 @@ const outputOptions = (args: readonly string[], rendition: Rendition): readonly 
 }
 
 describe("sliceArgs", () => {
-  const args = sliceArgs(SOURCE, WINDOW, CROP, "/tmp/w3")
+  const args = sliceArgs(FILE, WINDOW, CROP, "/tmp/w3")
   const filter = valueAfter(args, "-filter_complex") ?? ""
 
   it("fast-seeks to the window start before the input and bounds the duration", () => {
@@ -47,7 +48,7 @@ describe("sliceArgs", () => {
   })
 
   it("leaves every branch uncovered without a crop", () => {
-    const uncropped = valueAfter(sliceArgs(SOURCE, WINDOW, null, "/tmp/w3"), "-filter_complex") ?? ""
+    const uncropped = valueAfter(sliceArgs(FILE, WINDOW, null, "/tmp/w3"), "-filter_complex") ?? ""
     expect(uncropped).toContain("split=3")
     expect(uncropped).not.toContain("drawbox")
     expect(uncropped).toContain("[v480]scale=854:-2[m480]")
@@ -83,14 +84,14 @@ describe("sliceArgs", () => {
   })
 
   it("halves every video cap for the re-encode", () => {
-    const retry = sliceArgs(SOURCE, WINDOW, CROP, "/tmp/w3", HALF_CAPS)
+    const retry = sliceArgs(FILE, WINDOW, CROP, "/tmp/w3", HALF_CAPS)
     const maxrates = retry.flatMap((arg, at) => (arg === "-maxrate" ? [retry[at + 1]] : []))
     expect(maxrates).toEqual(["500k", "1M", "500k"])
     expect(FULL_CAPS["model-720"]).toBe(HALF_CAPS["model-720"] * 2)
   })
 
   it("keeps fractional window starts in seconds", () => {
-    const fractional = sliceArgs(SOURCE, { index: 0, startMs: 1500, durationMs: 30_000 }, null, "/tmp/w0")
+    const fractional = sliceArgs(FILE, { index: 0, startMs: 1500, durationMs: 30_000 }, null, "/tmp/w0")
     expect(valueAfter(fractional, "-ss")).toBe("1.5")
   })
 })

@@ -6,11 +6,12 @@
  * process and cancelling its upload, the moment its `stop` signal fires (see disconnect.ts).
  */
 import { spawn } from "node:child_process"
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises"
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   type BitrateCaps,
+  concatListText,
   FULL_CAPS,
   frameArgs,
   frameAtFor,
@@ -18,6 +19,7 @@ import {
   outputPath,
   probeArgs,
   readProbe,
+  type SliceInput,
   sliceArgs,
 } from "./ffmpeg.ts"
 import {
@@ -98,22 +100,40 @@ const probeFacts = async (source: string, deadline: number, stop = NEVER) => {
   return facts
 }
 
+const probeAll = (sources: readonly string[], deadline: number, stop = NEVER) =>
+  Promise.all(sources.map((source) => probeFacts(source, deadline, stop)))
+
 export async function runProbe(req: ProbeRequest): Promise<ProbeResult> {
   const deadline = Date.now() + PROBE_BUDGET_MS
-  const facts = await probeFacts(req.source, deadline)
-  const frameAtMs = frameAtFor(req.frameAtMs, facts.durationMs)
-  const frame = await run("ffmpeg", frameArgs(req.source, frameAtMs), deadline)
+  const [first, ...rest] = await probeAll(req.sources, deadline)
+  const [firstSource] = req.sources
+  if (first === undefined || firstSource === undefined) throw new Error("no source to probe")
+  const recordings = [first, ...rest].map(({ durationMs }) => ({ durationMs }))
+  const frameAtMs = frameAtFor(req.frameAtMs, first.durationMs)
+  const frame = await run("ffmpeg", frameArgs(firstSource, frameAtMs), deadline)
   if (frame.length === 0) throw new Error(`no frame at ${frameAtMs} ms`)
-  return { ...facts, frameJpegBase64: frame.toString("base64") }
+  return {
+    durationMs: recordings.reduce((total, { durationMs }) => total + durationMs, 0),
+    recordings,
+    width: first.width,
+    height: first.height,
+    frameJpegBase64: frame.toString("base64"),
+  }
 }
 
 interface Job {
   readonly req: SliceRequest
+  readonly input: SliceInput
   readonly stop: AbortSignal
 }
 
-const encode = async ({ req, stop }: Job, window: SliceWindow, outDir: string, caps: BitrateCaps): Promise<Sizes> => {
-  await run("ffmpeg", sliceArgs(req.source, window, req.crop, outDir, caps), Date.now() + WINDOW_BUDGET_MS, stop)
+const encode = async (
+  { req, input, stop }: Job,
+  window: SliceWindow,
+  outDir: string,
+  caps: BitrateCaps,
+): Promise<Sizes> => {
+  await run("ffmpeg", sliceArgs(input, window, req.crop, outDir, caps), Date.now() + WINDOW_BUDGET_MS, stop)
   const sizeOf = async (rendition: Rendition) => (await stat(outputPath(outDir, window.index, rendition))).size
   const [model480, model720, view] = await Promise.all([sizeOf("model-480"), sizeOf("model-720"), sizeOf("view")])
   return { "model-480": model480, "model-720": model720, view }
@@ -156,13 +176,36 @@ const sliceWindow = async (job: Job, window: SliceWindow): Promise<SliceProgress
   }
 }
 
+const withInput = async (
+  sources: readonly string[],
+  durationsMs: readonly number[],
+  use: (input: SliceInput) => Promise<void>,
+): Promise<void> => {
+  const [only, ...others] = sources
+  if (only !== undefined && others.length === 0) return use({ kind: "file", path: only })
+  const listDir = await mkdtemp(join(tmpdir(), "strix-concat-"))
+  try {
+    const path = join(listDir, "recordings.ffconcat")
+    await writeFile(path, concatListText(sources, durationsMs))
+    await use({ kind: "concat", path })
+  } finally {
+    await rm(listDir, { recursive: true, force: true })
+  }
+}
+
 export async function runSlice(req: SliceRequest, emit: (p: SliceProgress) => void, stop = NEVER): Promise<void> {
   if (stop.aborted) return
-  await probeFacts(req.source, Date.now() + PROBE_BUDGET_MS, stop)
-  for (const window of req.windows) {
-    const progress = await sliceWindow({ req, stop }, window)
-    if (stop.aborted) return
-    emit(progress)
-  }
-  emit({ kind: "done" })
+  const recordings = await probeAll(req.sources, Date.now() + PROBE_BUDGET_MS, stop)
+  await withInput(
+    req.sources,
+    recordings.map(({ durationMs }) => durationMs),
+    async (input) => {
+      for (const window of req.windows) {
+        const progress = await sliceWindow({ req, input, stop }, window)
+        if (stop.aborted) return
+        emit(progress)
+      }
+      emit({ kind: "done" })
+    },
+  )
 }

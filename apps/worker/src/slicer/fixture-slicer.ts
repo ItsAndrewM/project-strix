@@ -42,6 +42,11 @@ export const fixtureFailuresOf = (env: Env): FixtureFailures => ({
   sliceAfter: countFrom(env.FIXTURES_FAIL_SLICE_AFTER),
 })
 
+const recordingsOf = (totalMs: number, count: number): Array<{ durationMs: number }> => {
+  const share = Math.floor(totalMs / count)
+  return Array.from({ length: count }, (_, at) => ({ durationMs: at === count - 1 ? totalMs - share * at : share }))
+}
+
 const keyOf = (url: string): string => {
   if (!url.startsWith(R2_SCHEME) || url.length === R2_SCHEME.length) {
     throw new Error(`the fixture slicer writes only to r2://<key> URLs, got ${url}`)
@@ -77,9 +82,9 @@ const writeWindow = async (bucket: R2Bucket, window: SliceWindow): Promise<Sizes
 }
 
 export const fixtureSlicer = (bucket: R2Bucket, failures: FixtureFailures = NO_FAILURES): Slicer => ({
-  async probe() {
+  async probe(req) {
     if (failures.probe) throw new Error("fixture probe failed")
-    return { ...probeFixture }
+    return { ...probeFixture, recordings: recordingsOf(probeFixture.durationMs, req.sources.length) }
   },
   async slice(req, onProgress) {
     for (const [emitted, window] of req.windows.entries()) {

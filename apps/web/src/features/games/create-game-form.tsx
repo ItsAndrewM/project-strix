@@ -2,12 +2,14 @@ import type { NewGame } from "@strix/contracts"
 import { Button } from "@/components/ui/button"
 import { LevelField } from "./level-field.tsx"
 import { ModeField } from "./mode-field.tsx"
+import type { VideoUrls } from "./new-game.ts"
 import { TeamFields } from "./team-fields.tsx"
 import { TextField } from "./text-field.tsx"
 import { useCreateGameForm } from "./use-create-game-form.ts"
+import { VideoUrlsField } from "./video-urls-field.tsx"
 
 interface CreateGameFormProps {
-  readonly onSubmit: (game: NewGame, url: string) => void
+  readonly onSubmit: (game: NewGame, urls: VideoUrls) => void
   readonly pending: boolean
   readonly error?: string | undefined
 }
@@ -25,13 +27,7 @@ export const CreateGameForm = ({ onSubmit, pending, error }: CreateGameFormProps
         <ModeField mode={mode} onChange={setMode} />
         <LevelField level={level} onChange={setLevel} />
       </div>
-      <TextField
-        name="url"
-        type="url"
-        label="Video URL"
-        error={errors.url}
-        placeholder="https://example.com/game.mp4"
-      />
+      <VideoUrlsField error={errors.urls} />
       {error === undefined ? null : (
         <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}

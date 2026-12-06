@@ -3,12 +3,18 @@ import type { ProbeResult, SliceProgress, SliceRequest } from "../src/slicer/pro
 import { slicerOver } from "../src/slicer/slicer-container.ts"
 
 const REQUEST: SliceRequest = {
-  source: "https://acct.r2.cloudflarestorage.com/strix/originals/g.mp4",
+  sources: ["https://acct.r2.cloudflarestorage.com/strix/originals/g.mp4"],
   crop: null,
   windows: [],
 }
 
-const PROBE: ProbeResult = { durationMs: 80_000, width: 854, height: 480, frameJpegBase64: "/9j/2Q==" }
+const PROBE: ProbeResult = {
+  durationMs: 80_000,
+  recordings: [{ durationMs: 80_000 }],
+  width: 854,
+  height: 480,
+  frameJpegBase64: "/9j/2Q==",
+}
 
 const clipLine = (index: number): SliceProgress => ({
   kind: "clip",
@@ -118,9 +124,9 @@ describe("slicerOver slice", () => {
   })
 
   it("rejects a non-2xx JSON answer with its error", async () => {
-    const { slicer } = fakeContainer(new Response('{"error":"expected { source, crop, windows }"}', { status: 400 }))
+    const { slicer } = fakeContainer(new Response('{"error":"expected { sources, crop, windows }"}', { status: 400 }))
     await expect(slicer.slice(REQUEST, collect().onProgress)).rejects.toThrow(
-      new Error("slicer /slice answered 400: expected { source, crop, windows }"),
+      new Error("slicer /slice answered 400: expected { sources, crop, windows }"),
     )
   })
 
@@ -135,31 +141,31 @@ describe("slicerOver slice", () => {
 describe("slicerOver probe", () => {
   it("posts the request to /probe and decodes the result", async () => {
     const { requests, slicer } = fakeContainer(Response.json(PROBE))
-    await expect(slicer.probe({ source: "https://x/y.mp4", frameAtMs: 1000 })).resolves.toEqual(PROBE)
+    await expect(slicer.probe({ sources: ["https://x/y.mp4"], frameAtMs: 1000 })).resolves.toEqual(PROBE)
 
     const [request] = requests
     expect(request?.method).toBe("POST")
     expect(request?.url).toBe("http://slicer/probe")
     expect(request?.headers.get("content-type")).toBe("application/json")
-    expect(await request?.json()).toEqual({ source: "https://x/y.mp4", frameAtMs: 1000 })
+    expect(await request?.json()).toEqual({ sources: ["https://x/y.mp4"], frameAtMs: 1000 })
   })
 
   it("rejects a non-2xx answer with the error unwrapped from its JSON", async () => {
     const { slicer } = fakeContainer(new Response('{"error":"no frame at 1000 ms"}', { status: 500 }))
-    await expect(slicer.probe({ source: "https://x/y.mp4", frameAtMs: 1000 })).rejects.toThrow(
+    await expect(slicer.probe({ sources: ["https://x/y.mp4"], frameAtMs: 1000 })).rejects.toThrow(
       new Error("slicer /probe answered 500: no frame at 1000 ms"),
     )
   })
 
   it("keeps a JSON body without an error string as it is", async () => {
     const { slicer } = fakeContainer(new Response('{"error":42}', { status: 500 }))
-    await expect(slicer.probe({ source: "https://x/y.mp4", frameAtMs: 1000 })).rejects.toThrow(
+    await expect(slicer.probe({ sources: ["https://x/y.mp4"], frameAtMs: 1000 })).rejects.toThrow(
       new Error('slicer /probe answered 500: {"error":42}'),
     )
   })
 
   it("rejects a result that is not a ProbeResult", async () => {
     const { slicer } = fakeContainer(Response.json({ durationMs: 80_000 }))
-    await expect(slicer.probe({ source: "https://x/y.mp4", frameAtMs: 1000 })).rejects.toThrow(/probe result/)
+    await expect(slicer.probe({ sources: ["https://x/y.mp4"], frameAtMs: 1000 })).rejects.toThrow(/probe result/)
   })
 })

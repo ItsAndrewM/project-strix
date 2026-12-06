@@ -14,12 +14,13 @@ export interface Crop {
 }
 
 export interface ProbeRequest {
-  source: string
+  sources: string[]
   frameAtMs: number
 }
 
 export interface ProbeResult {
   durationMs: number
+  recordings: Array<{ durationMs: number }>
   width: number
   height: number
   frameJpegBase64: string
@@ -33,7 +34,7 @@ export interface SliceWindow {
 }
 
 export interface SliceRequest {
-  source: string
+  sources: string[]
   crop: Crop | null
   windows: Array<SliceWindow>
 }
@@ -59,6 +60,12 @@ export function textOf(value: JsonValue | undefined): string | null {
 
 export function countOf(value: JsonValue | undefined): number | null {
   return Number.isInteger(value) && Number(value) >= 0 ? Number(value) : null
+}
+
+function decodeSources(value: JsonValue | undefined): string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null
+  const sources = value.map(textOf)
+  return sources.every((source) => source !== null) ? sources : null
 }
 
 function decodeCrop(value: JsonValue | undefined): Crop | null {
@@ -91,16 +98,16 @@ function decodeWindows(value: JsonValue | undefined): Array<SliceWindow> | null 
 
 export function decodeSliceRequest(value: JsonValue): SliceRequest | null {
   if (!isJsonObject(value)) return null
-  const source = textOf(value.source)
+  const sources = decodeSources(value.sources)
   const crop = value.crop === null ? null : decodeCrop(value.crop)
   const windows = decodeWindows(value.windows)
-  if (source === null || (crop === null && value.crop !== null) || windows === null) return null
-  return { source, crop, windows }
+  if (sources === null || (crop === null && value.crop !== null) || windows === null) return null
+  return { sources, crop, windows }
 }
 
 export function decodeProbeRequest(value: JsonValue): ProbeRequest | null {
   if (!isJsonObject(value)) return null
-  const source = textOf(value.source)
+  const sources = decodeSources(value.sources)
   const frameAtMs = countOf(value.frameAtMs)
-  return source === null || frameAtMs === null ? null : { source, frameAtMs }
+  return sources === null || frameAtMs === null ? null : { sources, frameAtMs }
 }

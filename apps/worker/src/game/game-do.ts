@@ -78,7 +78,7 @@ export class GameDO extends DurableObject<Env> {
     this.publish = publisherFor(ctx, env.DB, this.broadcast)
     this.api = gameApi(ctx, {
       refreshScoresheet: () => refreshScoresheet({ sql: ctx.storage.sql, publish: this.publish }, gatewayFor(env)),
-      setSource: (url) => this.ingest((deps) => setSource(deps, url)),
+      setSource: (urls) => this.ingest((deps) => setSource(deps, urls)),
       start: (crop) => this.ingest((deps) => start(deps, crop)),
     })
   }

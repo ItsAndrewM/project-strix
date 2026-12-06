@@ -1,6 +1,7 @@
 import type { Crop, Game, NewGame } from "@strix/contracts"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useApp } from "../app-context.ts"
+import type { VideoUrls } from "../features/games/new-game.ts"
 
 const LIST_STALE_MS = 5_000
 
@@ -51,8 +52,8 @@ export const useSetSource = (id: string) => {
   const { api } = useApp()
   const cacheGame = useCacheGame()
   return useMutation({
-    mutationFn: (url: string) =>
-      api.request((client) => client.games.setSource({ params: { id }, payload: { urls: [url] } })),
+    mutationFn: (urls: VideoUrls) =>
+      api.request((client) => client.games.setSource({ params: { id }, payload: { urls } })),
     onSuccess: cacheGame,
   })
 }

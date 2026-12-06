@@ -13,7 +13,7 @@ import {
   RANGE_TIMEOUT_MS,
 } from "../src/game/progress.ts"
 import { checkRanges, queueRanges, runRanges } from "../src/game/ranges.ts"
-import { readGame, saveClip, saveGame } from "../src/game/store.ts"
+import { readGame, readRecordings, saveClip, saveGame } from "../src/game/store.ts"
 import { listGames } from "../src/games-index/games-index.ts"
 import { urlsFor } from "../src/r2/presign.ts"
 import { fixtureSlicer } from "../src/slicer/fixture-slicer.ts"
@@ -148,9 +148,42 @@ describe("POST /api/games/:id/source", () => {
       status: "created",
       failure: null,
       durationMs: FIXTURE_DURATION_MS,
-      source: { kind: "url", url: SOURCE_URL },
+      source: { kind: "urls", urls: [SOURCE_URL] },
     })
     expect(await indexedGame(id)).toMatchObject({ status: "created", durationMs: FIXTURE_DURATION_MS })
+  })
+
+  it("a source of two recordings is probed as one timeline", async () => {
+    const { id } = await createGame()
+    const second = "https://video.example.test/game-2.mp4"
+    const asked: Array<ReadonlyArray<string>> = []
+    const fixture = fixtureSlicer(env.BUCKET)
+    const twoRecordings: Slicer = {
+      probe: async (req) => {
+        asked.push(req.sources)
+        return {
+          ...(await fixture.probe(req)),
+          durationMs: 3_550_000,
+          recordings: [{ durationMs: 1_800_000 }, { durationMs: 1_750_000 }],
+        }
+      },
+      slice: (req, onProgress) => fixture.slice(req, onProgress),
+    }
+    const { game, recordings } = await runInDurableObject(env.GAME.getByName(id), async (instance, state) => ({
+      game: await setSource(depsWith(instance, state, id, twoRecordings), [SOURCE_URL, second]),
+      recordings: readRecordings(state.storage.sql),
+    }))
+
+    expect(asked).toEqual([[SOURCE_URL, second]])
+    expect(game).toMatchObject({
+      status: "created",
+      durationMs: 3_550_000,
+      source: { kind: "urls", urls: [SOURCE_URL, second] },
+    })
+    expect(recordings).toMatchObject([
+      { durationMs: 1_800_000, data: "pending" },
+      { durationMs: 1_750_000, data: "pending" },
+    ])
   })
 
   it("serves the probe frame as a private JPEG", async () => {
@@ -914,7 +947,7 @@ describe("a source shorter than one window", () => {
       slice: (req, onProgress) => fixture.slice(req, onProgress),
     }
     const probedGame = await runInDurableObject(env.GAME.getByName(id), (instance, state) =>
-      setSource(depsWith(instance, state, id, short), SOURCE_URL),
+      setSource(depsWith(instance, state, id, short), [SOURCE_URL]),
     )
     expect(probedGame).toMatchObject({ status: "created", failure: null, durationMs: SHORT_MS })
 

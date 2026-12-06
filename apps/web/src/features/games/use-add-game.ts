@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useCacheGame, useCreateGame } from "@/api/games.ts"
 import { useApp } from "@/app-context.ts"
+import type { VideoUrls } from "@/features/games/new-game.ts"
 import { describeError } from "@/lib/describe-error.ts"
 
 export const useAddGame = () => {
@@ -11,16 +12,16 @@ export const useAddGame = () => {
   const create = useCreateGame()
   const cacheGame = useCacheGame()
   const add = useMutation({
-    mutationFn: async ({ game, url }: { readonly game: NewGame; readonly url: string }) => {
+    mutationFn: async ({ game, urls }: { readonly game: NewGame; readonly urls: VideoUrls }) => {
       const created = await create.mutateAsync(game)
-      return api.request((client) => client.games.setSource({ params: { id: created.id }, payload: { urls: [url] } }))
+      return api.request((client) => client.games.setSource({ params: { id: created.id }, payload: { urls } }))
     },
     onSuccess: cacheGame,
   })
 
-  const submit = (game: NewGame, url: string) =>
+  const submit = (game: NewGame, urls: VideoUrls) =>
     add.mutate(
-      { game, url },
+      { game, urls },
       {
         onSuccess: (probed) => {
           if (probed.status !== "failed") void navigate({ to: "/games/$gameId", params: { gameId: probed.id } })

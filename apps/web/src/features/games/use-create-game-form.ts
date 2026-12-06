@@ -1,8 +1,8 @@
 import type { Level, ManualMode, NewGame } from "@strix/contracts"
 import { type FormEvent, useState } from "react"
-import { buildNewGame, type FieldErrors } from "./new-game.ts"
+import { buildNewGame, type FieldErrors, type VideoUrls } from "./new-game.ts"
 
-export const useCreateGameForm = (onSubmit: (game: NewGame, url: string) => void) => {
+export const useCreateGameForm = (onSubmit: (game: NewGame, urls: VideoUrls) => void) => {
   const [mode, setMode] = useState<ManualMode>("review")
   const [level, setLevel] = useState<Level>("junior-pro")
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -15,7 +15,7 @@ export const useCreateGameForm = (onSubmit: (game: NewGame, url: string) => void
       return
     }
     setErrors({})
-    onSubmit(built.game, built.url)
+    onSubmit(built.game, built.urls)
   }
 
   return { mode, setMode, level, setLevel, errors, handleSubmit }

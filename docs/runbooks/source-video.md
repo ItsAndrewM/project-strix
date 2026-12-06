@@ -15,15 +15,10 @@ export R2_SECRET_ACCESS_KEY=...
 
 ## From LiveBarn
 
-Open the game from the import list's **Open on LiveBarn** link. Download each recording that covers the game, then
-join them in order:
-
-```bash
-printf "file '%s'\n" part-1.mp4 part-2.mp4 > list.txt
-ffmpeg -f concat -safe 0 -i list.txt -c copy -movflags +faststart game.mp4
-```
-
-Then continue with the upload and URL steps below, using `game.mp4` as the file.
+Open the game from the import list's **Open on LiveBarn** link. Download each half-hour recording that covers the game.
+Do not join them: a LiveBarn recording carries a data track that scoreboard and score events are read from, and joining
+files with ffmpeg drops it. Upload each recording as its own file (step 2), mint a URL for each, and paste the URLs into
+the game's **Video URLs** field one per line, in order. The slicer treats them as one timeline.
 
 ## 1. Download at 720p
 
@@ -46,7 +41,7 @@ scripts/r2-source.sh url sources/sjs-vs-min-2025-10-26.mp4
 ```
 
 The upload is multipart, so multi-gigabyte files are fine. The second command prints a URL valid for seven days; paste
-it as the game's video URL. Keys under `sources/` are never touched by the app, so re-sourcing a game or deleting it
+it as the game's video URL (one per line when a game has several recordings). Keys under `sources/` are never touched by the app, so re-sourcing a game or deleting it
 leaves the file in place.
 
 The game stores that URL as its source and reads it only while probing and slicing, which a full game finishes within

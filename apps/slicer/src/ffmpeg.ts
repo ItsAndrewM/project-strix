@@ -31,6 +31,25 @@ const rate = (kbps: number): string => (kbps % 1000 === 0 ? `${kbps / 1000}M` : 
 const blind = (crop: Crop | null): string =>
   crop === null ? "" : `drawbox=x=${crop.x}:y=${crop.y}:w=${crop.width}:h=${crop.height}:color=black:t=fill,`
 
+export interface SliceInput {
+  readonly kind: "file" | "concat"
+  readonly path: string
+}
+
+const CONCAT_INPUT = ["-f", "concat", "-safe", "0", "-protocol_whitelist", "file,http,https,tcp,tls"]
+
+const quoted = (source: string): string => `'${source.replaceAll("'", "'\\''")}'`
+
+export const concatListText = (sources: readonly string[], durationsMs: readonly number[]): string =>
+  [
+    "ffconcat version 1.0",
+    ...sources.flatMap((source, at) => [`file ${quoted(source)}`, `duration ${seconds(durationsMs[at] ?? 0)}`]),
+    "",
+  ].join("\n")
+
+const inputArgs = ({ kind, path }: SliceInput): string[] =>
+  kind === "concat" ? [...CONCAT_INPUT, "-i", path] : ["-i", path]
+
 export const outputPath = (outDir: string, index: number, rendition: Rendition): string =>
   `${outDir}/${index}-${rendition}.mp4`
 
@@ -98,7 +117,7 @@ const outputArgs = (rendition: Rendition, path: string, caps: BitrateCaps): stri
 ]
 
 export const sliceArgs = (
-  source: string,
+  input: SliceInput,
   window: ClipSpan,
   crop: Crop | null,
   outDir = "/tmp",
@@ -112,8 +131,7 @@ export const sliceArgs = (
   seconds(window.startMs),
   "-t",
   seconds(window.durationMs),
-  "-i",
-  source,
+  ...inputArgs(input),
   "-filter_complex",
   filterGraph(crop),
   ...outputArgs("model-480", outputPath(outDir, window.index, "model-480"), caps),

@@ -1,5 +1,5 @@
 {
-  "source": "https://pub-8613b7f94d6146408add8fefb52c52e8.r2.dev/aus-mobile-demo.mp4",
+  "sources": ["https://pub-8613b7f94d6146408add8fefb52c52e8.r2.dev/aus-mobile-demo.mp4"],
   "crop": { "x": 0, "y": 0, "width": 400, "height": 60 },
   "windows": [
     {
