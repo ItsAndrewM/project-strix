@@ -1,7 +1,8 @@
 /**
  * Places scoresheet goals and penalties on the video from the moments the model sighted.
  * Sheet moments and sightings are paired in order by dynamic programming; unpaired moments
- * between two anchors in the same period are interpolated.
+ * between two anchors in the same period are interpolated. A sighting never pairs with a moment
+ * the game clock had not reached by that point in the video, since the video cannot run ahead of the game.
  */
 export interface SheetMoment {
   readonly key: string
@@ -9,6 +10,7 @@ export interface SheetMoment {
   readonly team: "home" | "away"
   readonly period: number
   readonly elapsedSec: number
+  readonly gameElapsedSec: number
 }
 
 export interface Sighting {
@@ -29,7 +31,9 @@ export interface Placed {
 const PAIR_BONUS = 1000
 
 const matches = (moment: SheetMoment, sighting: Sighting): boolean =>
-  moment.type === sighting.type && moment.team === sighting.team
+  moment.type === sighting.type &&
+  moment.team === sighting.team &&
+  sighting.videoMs + sighting.precisionMs >= moment.gameElapsedSec * 1000
 
 const byPeriodThenElapsed = (a: SheetMoment, b: SheetMoment): number =>
   a.period - b.period || a.elapsedSec - b.elapsedSec

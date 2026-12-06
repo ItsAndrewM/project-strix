@@ -1,5 +1,5 @@
 import type { Clip, Game, PlacedScoresheet } from "@strix/contracts"
-import { WINDOW_MS } from "@strix/domain"
+import { STEP_MS, WINDOW_MS } from "@strix/domain"
 import { env, runInDurableObject } from "cloudflare:test"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { refreshScoresheet } from "../src/game/scoresheet.ts"
@@ -9,8 +9,8 @@ import { GOAL } from "./answers.ts"
 import { applySchema, asDev, clearGames } from "./games.ts"
 
 const clip: Clip = {
-  index: 0,
-  startMs: 0,
+  index: 20,
+  startMs: 20 * STEP_MS,
   durationMs: WINDOW_MS,
   renditions: ["model-480", "model-720", "view"],
   state: null,
@@ -54,13 +54,13 @@ describe("a game imported in scoresheet mode", () => {
 
     const game = env.GAME.getByName(id)
     await game.clipReady(clip)
-    await game.answerReady(0, 1, 0, GOAL)
+    await game.answerReady(20, 1, 0, GOAL)
 
     expect((await scoresheetOf(id)).placements["g1"]).toEqual({
       placed: "anchor",
-      videoMs: 0,
+      videoMs: 500_000,
       precisionMs: 30_000,
-      clipIndex: 0,
+      clipIndex: 20,
     })
     expect(await (await asDev(`/api/games/${id}/events`)).json()).toEqual([])
     expect(await (await asDev(`/api/games/${id}`)).json()).toMatchObject({ counts: { events: 2 } })

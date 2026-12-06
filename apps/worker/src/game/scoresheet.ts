@@ -39,19 +39,23 @@ const sightingsOf = (sql: SqlStorage): ReadonlyArray<Sighting> =>
   )
 
 const momentsOf = (scoresheet: Scoresheet, fallbackMinutes: number): ReadonlyArray<SheetMoment> => {
+  const minutesOf = (period: number) => scoresheet.periodMinutes[period - 1] ?? fallbackMinutes
+  const secondsBefore = (period: number) =>
+    Array.from({ length: period - 1 }, (_, index) => minutesOf(index + 1) * 60).reduce((sum, sec) => sum + sec, 0)
   const moment = (
     type: SheetMoment["type"],
     row: { key: string; team: SheetMoment["team"]; period: number; clock: string },
-  ): SheetMoment => ({
-    key: row.key,
-    type,
-    team: row.team,
-    period: row.period,
-    elapsedSec: elapsedInPeriodSec(
-      clockSeconds(row.clock),
-      scoresheet.periodMinutes[row.period - 1] ?? fallbackMinutes,
-    ),
-  })
+  ): SheetMoment => {
+    const elapsedSec = elapsedInPeriodSec(clockSeconds(row.clock), minutesOf(row.period))
+    return {
+      key: row.key,
+      type,
+      team: row.team,
+      period: row.period,
+      elapsedSec,
+      gameElapsedSec: secondsBefore(row.period) + elapsedSec,
+    }
+  }
   return [
     ...scoresheet.goals.map((goal) => moment("goal", goal)),
     ...scoresheet.penalties.map((penalty) => moment("penalty", penalty)),
