@@ -8,7 +8,7 @@ import { useDashboard } from "./use-dashboard.ts"
 
 export const Dashboard = ({ game }: { readonly game: Game }) => {
   const { events, showDiscarded, setShowDiscarded, selectedEvent, selectEvent, selectClip, videoRef, player, cells } =
-    useDashboard(game.id)
+    useDashboard(game.id, game.mode !== "scoresheet")
   const teams = { home: game.home.name, away: game.away.name }
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border bg-card lg:flex-row">

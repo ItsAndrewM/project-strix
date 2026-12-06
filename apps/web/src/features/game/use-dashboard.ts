@@ -11,7 +11,7 @@ const togglePlayback = (video: HTMLVideoElement | null) => {
   else video.pause()
 }
 
-export const useDashboard = (gameId: string) => {
+export const useDashboard = (gameId: string, stepsEvents: boolean) => {
   const clips = useClips(gameId)
   const events = useEvents(gameId)
   const [selection, setSelection] = useState<Selection>(null)
@@ -30,8 +30,8 @@ export const useDashboard = (gameId: string) => {
   const indexes = allClips.map(({ index }) => index)
 
   useKeyboard({
-    next: () => selectEvent(stepEvent(ids, selectedEvent?.id ?? null, 1)),
-    prev: () => selectEvent(stepEvent(ids, selectedEvent?.id ?? null, -1)),
+    next: () => stepsEvents && selectEvent(stepEvent(ids, selectedEvent?.id ?? null, 1)),
+    prev: () => stepsEvents && selectEvent(stepEvent(ids, selectedEvent?.id ?? null, -1)),
     clipNext: () => selectClip(stepClip(indexes, clipIndex, 1)),
     clipPrev: () => selectClip(stepClip(indexes, clipIndex, -1)),
     playPause: () => togglePlayback(videoRef.current),

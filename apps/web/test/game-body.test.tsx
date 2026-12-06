@@ -128,4 +128,17 @@ describe("GameBody", () => {
       expect(document.querySelector("video")?.getAttribute("src")).toMatch(/\/clips\/4\/view\.mp4$/),
     )
   })
+
+  it("keeps the clip picked from the scoresheet when an event shortcut is pressed", async () => {
+    const imported: Game = { ...failedGame, mode: "scoresheet", status: "ready", failure: null }
+    const clips = [0, 1, 2, 3, 4].map((index) => clip(index, "live"))
+    const { user } = renderBody(imported, ({ url }) =>
+      url.endsWith("/scoresheet") ? Response.json(placedScoresheet) : Response.json(clips),
+    )
+
+    await user.click(await screen.findByRole("button", { name: /P1 11:55.*Goal/ }))
+    await user.keyboard("k")
+
+    expect(document.querySelector("video")?.getAttribute("src")).toMatch(/\/clips\/4\/view\.mp4$/)
+  })
 })
