@@ -8,6 +8,7 @@ import {
   InvalidInputs,
   invalidInputFrom,
   NotFound,
+  type PlacedScoresheet,
   Unauthorized,
 } from "@strix/contracts"
 import { Cause, Effect, ErrorReporter, Layer } from "effect"
@@ -15,9 +16,11 @@ import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "e
 import { HttpApiBuilder, HttpApiMiddleware } from "effect/http-api"
 import { errorResponse } from "../error-response.ts"
 import { logRefusal, routeOf } from "../logs.ts"
+import { placedScoresheetOf } from "./scoresheet.ts"
 import { countsOf, mergedEventsOf, readClips, readGame } from "./store.ts"
 
 export interface GameActions {
+  refreshScoresheet(): Promise<PlacedScoresheet>
   setSource(url: string): Promise<Game>
   start(crop: Crop | null): Promise<Game>
 }
@@ -86,7 +89,9 @@ const clipsHandlers = (sql: SqlStorage) =>
 
 const eventsHandlers = (sql: SqlStorage) =>
   HttpApiBuilder.group(Api, "events", (handlers) =>
-    handlers.handle("listEvents", () => Effect.map(existingGame(sql), () => mergedEventsOf(sql))),
+    handlers.handle("listEvents", () =>
+      Effect.map(existingGame(sql), (game) => (game.mode === "scoresheet" ? [] : mergedEventsOf(sql))),
+    ),
   )
 
 const seasonsHandlers = HttpApiBuilder.group(Api, "seasons", (handlers) =>
@@ -95,11 +100,21 @@ const seasonsHandlers = HttpApiBuilder.group(Api, "seasons", (handlers) =>
     .handleRaw("importGame", () => Effect.sync(notFoundResponse)),
 )
 
-const scoresheetHandlers = HttpApiBuilder.group(Api, "scoresheet", (handlers) =>
-  handlers
-    .handleRaw("getScoresheet", () => Effect.sync(notFoundResponse))
-    .handleRaw("refreshScoresheet", () => Effect.sync(notFoundResponse)),
-)
+const scoresheetHandlers = (sql: SqlStorage, actions: GameActions) =>
+  HttpApiBuilder.group(Api, "scoresheet", (handlers) =>
+    handlers
+      .handle("getScoresheet", () =>
+        Effect.flatMap(existingGame(sql), () => {
+          const placed = placedScoresheetOf(sql)
+          return placed === undefined ? Effect.fail(new NotFound()) : Effect.succeed(placed)
+        }),
+      )
+      .handle("refreshScoresheet", () =>
+        Effect.tryPromise({ try: () => actions.refreshScoresheet(), catch: (cause) => cause }).pipe(
+          Effect.catchIf((error): error is NotFound => error instanceof NotFound, Effect.fail, Effect.die),
+        ),
+      ),
+  )
 
 export const gameApi = (ctx: DurableObjectState, actions: GameActions): GameApi => {
   const sql = ctx.storage.sql
@@ -108,7 +123,7 @@ export const gameApi = (ctx: DurableObjectState, actions: GameActions): GameApi 
     clipsHandlers(sql),
     eventsHandlers(sql),
     seasonsHandlers,
-    scoresheetHandlers,
+    scoresheetHandlers(sql, actions),
   )
   return HttpRouter.toWebHandler(
     Layer.mergeAll(

@@ -21,6 +21,7 @@ import {
 import { mergeAdjacent, type Window } from "@strix/domain"
 import { Schema } from "effect"
 import type { SliceCounts } from "./progress.ts"
+import { placedScoresheetOf } from "./scoresheet.ts"
 
 const jsonOf = <S extends Schema.Top>(schema: S) => Schema.fromJsonString(Schema.toCodecJson(schema))
 
@@ -250,6 +251,8 @@ export const readEvents = (sql: SqlStorage): ReadonlyArray<GameEvent> =>
 
 const MACHINE: ReadonlySet<EventStatus> = new Set(["auto", "draft", "discarded"])
 
+export const isMachineStatus = (status: EventStatus): boolean => MACHINE.has(status)
+
 const UNCOUNTED: ReadonlySet<EventStatus> = new Set(["discarded", "rejected"])
 
 const byTimeThenId = (a: GameEvent, b: GameEvent): number => a.videoMs - b.videoMs || (a.id < b.id ? -1 : 1)
@@ -261,19 +264,34 @@ export const mergedEventsOf = (sql: SqlStorage): ReadonlyArray<GameEvent> => {
   return [...kept, ...machine].toSorted(byTimeThenId)
 }
 
+const reviewCountsOf = (sql: SqlStorage) => {
+  const counted = mergedEventsOf(sql).filter((event) => !UNCOUNTED.has(event.status))
+  return {
+    events: counted.length,
+    drafts: counted.filter((event) => event.status === "draft").length,
+    needs: counted.filter((event) => event.needs.length > 0).length,
+  }
+}
+
+const scoresheetCountsOf = (sql: SqlStorage) => {
+  const placed = placedScoresheetOf(sql)
+  if (placed === undefined) return { events: 0, drafts: 0, needs: 0 }
+  const { goals, penalties } = placed.scoresheet
+  return {
+    events: goals.length + penalties.length,
+    drafts: 0,
+    needs: Object.values(placed.placements).filter(({ placed: how }) => how === "none").length,
+  }
+}
+
 export const countsOf = (sql: SqlStorage): GameCounts => {
   const clips = sql
     .exec<{ clips: number; classified: number }>(
       "SELECT COUNT(*) AS clips, COUNT(*) FILTER (WHERE classification = 'done') AS classified FROM clips",
     )
     .one()
-  const counted = mergedEventsOf(sql).filter((event) => !UNCOUNTED.has(event.status))
-  return {
-    ...clips,
-    events: counted.length,
-    drafts: counted.filter((event) => event.status === "draft").length,
-    needs: counted.filter((event) => event.needs.length > 0).length,
-  }
+  const counts = readGame(sql)?.mode === "scoresheet" ? scoresheetCountsOf(sql) : reviewCountsOf(sql)
+  return { ...clips, ...counts }
 }
 
 const everyClipClassified = (sql: SqlStorage): boolean => {

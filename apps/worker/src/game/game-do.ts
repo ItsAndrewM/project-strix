@@ -12,6 +12,7 @@ import { eventsFromPassOne } from "../classify/events-from-pass-one.ts"
 import { type PassOneReading, ReadingError, readPassOne } from "../classify/reading.ts"
 import type { Env } from "../env.ts"
 import { errorResponse } from "../error-response.ts"
+import { gatewayFor } from "../gamesheet/gateway.ts"
 import { logClassificationFailure, logDefect, logEnqueueFailure, logRefusal, routeOf } from "../logs.ts"
 import { urlsFor } from "../r2/presign.ts"
 import { slicerFor } from "../slicer/slicer.ts"
@@ -22,6 +23,7 @@ import { type ActiveJob, checkProbe, type IngestDeps, probeKey, setSource, start
 import { serveThumb, serveView } from "./media.ts"
 import { type Publish, publisherFor } from "./publish.ts"
 import { checkRanges } from "./ranges.ts"
+import { refreshScoresheet } from "./scoresheet.ts"
 import { acceptSocket, answerClose, type Broadcast, broadcastTo, heartbeat } from "./sockets.ts"
 import {
   changeGame,
@@ -75,6 +77,7 @@ export class GameDO extends DurableObject<Env> {
     this.broadcast = broadcastTo(ctx)
     this.publish = publisherFor(ctx, env.DB, this.broadcast)
     this.api = gameApi(ctx, {
+      refreshScoresheet: () => refreshScoresheet({ sql: ctx.storage.sql, publish: this.publish }, gatewayFor(env)),
       setSource: (url) => this.ingest((deps) => setSource(deps, url)),
       start: (crop) => this.ingest((deps) => start(deps, crop)),
     })

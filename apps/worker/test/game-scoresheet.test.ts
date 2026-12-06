@@ -1,0 +1,96 @@
+import type { Clip, Game, PlacedScoresheet } from "@strix/contracts"
+import { WINDOW_MS } from "@strix/domain"
+import { env, runInDurableObject } from "cloudflare:test"
+import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { refreshScoresheet } from "../src/game/scoresheet.ts"
+import type { Gateway } from "../src/gamesheet/gateway.ts"
+import { GOAL } from "./answers.ts"
+import { applySchema, asDev, clearGames } from "./games.ts"
+
+const clip: Clip = {
+  index: 0,
+  startMs: 0,
+  durationMs: WINDOW_MS,
+  renditions: ["model-480", "model-720", "view"],
+  state: null,
+  stateConfidence: null,
+  classification: "pending",
+}
+
+const imported = async (): Promise<Game> => {
+  const response = await asDev("/api/imports", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ gamesheetGameId: 5001, homeJersey: "white", awayJersey: "red", level: "junior-pro" }),
+  })
+  expect(response.status).toBe(200)
+  return response.json()
+}
+
+const scoresheetOf = async (id: string): Promise<PlacedScoresheet> => {
+  const response = await asDev(`/api/games/${id}/scoresheet`)
+  expect(response.status).toBe(200)
+  return response.json()
+}
+
+beforeAll(async () => {
+  await applySchema(env.DB)
+})
+
+beforeEach(async () => {
+  await clearGames(env.DB)
+})
+
+describe("a game imported in scoresheet mode", () => {
+  it("an imported game lists no events and places its scoresheet once clips are classified", async () => {
+    const { id } = await imported()
+    expect((await scoresheetOf(id)).placements["g1"]).toEqual({
+      placed: "none",
+      videoMs: null,
+      precisionMs: null,
+      clipIndex: null,
+    })
+
+    const game = env.GAME.getByName(id)
+    await game.clipReady(clip)
+    await game.answerReady(0, 1, 0, GOAL)
+
+    expect((await scoresheetOf(id)).placements["g1"]).toEqual({
+      placed: "anchor",
+      videoMs: 0,
+      precisionMs: 30_000,
+      clipIndex: 0,
+    })
+    expect(await (await asDev(`/api/games/${id}/events`)).json()).toEqual([])
+    expect(await (await asDev(`/api/games/${id}`)).json()).toMatchObject({ counts: { events: 2 } })
+  })
+
+  it("refresh stores a new snapshot and reads return the newest", async () => {
+    const { id } = await imported()
+    const first = await scoresheetOf(id)
+    const secondGoal = { ...first.scoresheet.goals[0]!, key: "g2", clock: "05:00" }
+    const gateway: Gateway = {
+      seasonGames: () => Promise.reject(new Error("not used")),
+      gameDetail: async () => ({
+        scoresheet: {
+          ...first.scoresheet,
+          fetchedAt: first.scoresheet.fetchedAt + 1,
+          goals: [...first.scoresheet.goals, secondGoal],
+        },
+        surfaceId: null,
+      }),
+    }
+
+    const refreshed = await runInDurableObject(env.GAME.getByName(id), (_instance, state) =>
+      refreshScoresheet({ sql: state.storage.sql, publish: async () => undefined }, gateway),
+    )
+
+    expect(refreshed.scoresheet.goals).toHaveLength(2)
+    expect((await scoresheetOf(id)).scoresheet.goals).toHaveLength(2)
+    const rows = await runInDurableObject(
+      env.GAME.getByName(id),
+      (_instance, state) => state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM scoresheets").one().n,
+    )
+    expect(rows).toBe(2)
+  })
+})
