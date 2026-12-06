@@ -141,6 +141,41 @@ describe("GameBody", () => {
     )
   })
 
+  it("an entry-placed event says within 1 min, and a wrong video is called out", async () => {
+    const imported: Game = {
+      ...failedGame,
+      mode: "scoresheet",
+      status: "ready",
+      failure: null,
+      gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: null },
+      videoGameId: 9999,
+    }
+    const clips = [0, 1, 2, 3, 4].map((index) => clip(index, "live"))
+    const entryPlaced = {
+      ...placedScoresheet,
+      placements: {
+        ...placedScoresheet.placements,
+        g1: { placed: "entry", videoMs: 55_000, precisionMs: 60_000, clipIndex: 2 },
+      },
+    } as const
+    const answer: Answer = ({ url }) =>
+      url.endsWith("/scoresheet") ? Response.json(entryPlaced) : Response.json(clips)
+    const { user } = renderBody(imported, answer)
+
+    const goal = await screen.findByRole("button", { name: /P1 19:50.*Goal.*within 1 min/ })
+    expect((await screen.findByRole("alert")).textContent).toBe("This video is GameSheet game 9999, not this game.")
+
+    await user.click(goal)
+    await vi.waitFor(() =>
+      expect(document.querySelector("video")?.getAttribute("src")).toMatch(/\/clips\/2\/view\.mp4$/),
+    )
+
+    cleanup()
+    renderBody({ ...imported, videoGameId: 5001 }, answer)
+    await screen.findByRole("button", { name: /within 1 min/ })
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("keeps the clip picked from the scoresheet when an event shortcut is pressed", async () => {
     const imported: Game = { ...failedGame, mode: "scoresheet", status: "ready", failure: null }
     const clips = [0, 1, 2, 3, 4].map((index) => clip(index, "live"))

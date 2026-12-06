@@ -11,6 +11,16 @@ const PartialFailure = ({ failure }: { readonly failure: string | null }) =>
     </GameNotice>
   )
 
+const WrongVideo = ({ game }: { readonly game: Game }) =>
+  game.gamesheet === null || game.videoGameId === null || game.videoGameId === game.gamesheet.gameId ? null : (
+    <p
+      role="alert"
+      className="rounded-xl border border-destructive/40 bg-destructive/5 px-5 py-3 text-sm text-destructive"
+    >
+      This video is GameSheet game {game.videoGameId}, not this game.
+    </p>
+  )
+
 export const GameBody = ({ game }: { readonly game: Game }) => {
   switch (game.status) {
     case "created":
@@ -33,6 +43,7 @@ export const GameBody = ({ game }: { readonly game: Game }) => {
       return (
         <>
           <PartialFailure failure={game.failure} />
+          <WrongVideo game={game} />
           <Dashboard game={game} />
         </>
       )

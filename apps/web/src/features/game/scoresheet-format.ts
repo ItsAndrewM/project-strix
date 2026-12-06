@@ -17,6 +17,7 @@ export const playerLabel = (team: SheetTeam, id: number | null) => {
 
 export const placementLabel = ({ placed, precisionMs }: Placement) => {
   if (placed === "none" || precisionMs === null) return "Not placed"
+  if (placed === "entry") return "within 1 min"
   const seconds = Math.round(precisionMs / 1_000)
   return placed === "anchor" ? `±${seconds}s` : `approx. ±${seconds}s`
 }
