@@ -66,15 +66,19 @@ const imported: Game = {
   gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771" },
 }
 
-const renderImport = async (surfaces: SeasonGamesPage["surfaces"]) => {
+type Answer = (request: Request) => Response
+
+const renderImport = async (surfaces: SeasonGamesPage["surfaces"], answer?: Answer) => {
   const posted: Array<unknown> = []
+  const requests: Array<Request> = []
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const request = new Request(input, init)
     if (request.method === "POST") {
       posted.push(await request.json())
       return Response.json(imported)
     }
-    return Response.json(pageOf(surfaces))
+    requests.push(request)
+    return answer === undefined ? Response.json(pageOf(surfaces)) : answer(request)
   })
   const rootRoute = createRootRoute({ component: Outlet })
   const router = createRouter({
@@ -96,7 +100,7 @@ const renderImport = async (surfaces: SeasonGamesPage["surfaces"]) => {
   const user = userEvent.setup()
   await user.type(await screen.findByLabelText("Season id"), "1001")
   await user.click(screen.getByRole("button", { name: "Show games" }))
-  return { posted, router, user }
+  return { posted, requests, router, user }
 }
 
 const rowOf = (text: string) => {
@@ -130,5 +134,22 @@ describe("ImportPage", () => {
     await renderImport("unavailable")
     await screen.findByText("Harbour Seals at Ridge Owls")
     expect(screen.getAllByText("Surface unknown")).toHaveLength(2)
+  })
+
+  it("keeps the loaded games when loading more fails and offers a retry", async () => {
+    const answer: Answer = (request) => {
+      const offset = new URL(request.url).searchParams.get("offset")
+      if (offset === "50") return new Response("boom", { status: 500 })
+      return Response.json({ ...pageOf("ok"), games: pageOf("ok").games.slice(0, 1), nextOffset: 50 })
+    }
+    const { requests, user } = await renderImport("ok", answer)
+    await user.click(await screen.findByRole("button", { name: "Load more" }))
+    await screen.findByRole("alert")
+    expect(screen.getByText("Harbour Seals at Ridge Owls")).toBeTruthy()
+    const before = requests.filter((request) => request.url.includes("offset=50")).length
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+      expect(requests.filter((request) => request.url.includes("offset=50"))).toHaveLength(before + 1),
+    )
   })
 })

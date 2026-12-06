@@ -1,6 +1,7 @@
 import { useSeasonGames } from "@/api/seasons.ts"
 import { Button } from "@/components/ui/button"
 import { describeError } from "@/lib/describe-error.ts"
+import { QueryError } from "./query-error.tsx"
 import { SeasonGameRow } from "./season-game-row.tsx"
 
 const Message = ({ children }: { readonly children: string }) => (
@@ -10,7 +11,9 @@ const Message = ({ children }: { readonly children: string }) => (
 export const SeasonGames = ({ seasonId }: { readonly seasonId: number }) => {
   const query = useSeasonGames(seasonId)
   if (query.isPending) return <Message>Loading games…</Message>
-  if (query.isError) return <Message>{describeError(query.error)}</Message>
+  if (query.data === undefined) {
+    return <QueryError bare message={describeError(query.error ?? new Error())} onRetry={() => void query.refetch()} />
+  }
   const pages = query.data.pages
   const games = pages.flatMap((page) => page.games)
   const surfaces = pages.at(-1)?.surfaces ?? "unavailable"
@@ -24,6 +27,13 @@ export const SeasonGames = ({ seasonId }: { readonly seasonId: number }) => {
           </li>
         ))}
       </ul>
+      {query.isError ? (
+        <QueryError
+          bare={false}
+          message={describeError(query.error)}
+          onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+        />
+      ) : null}
       {query.hasNextPage ? (
         <Button
           variant="outline"
