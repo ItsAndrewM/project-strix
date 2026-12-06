@@ -22,5 +22,6 @@ export interface Env {
   readonly FIRESTORE_PRIVATE_KEY?: string
   readonly FIXTURES?: "1" | undefined
   readonly FIXTURES_FAIL_PROBE?: "1"
+  readonly FIXTURES_NO_SURFACES?: "1" | undefined
   readonly FIXTURES_FAIL_SLICE_AFTER?: string
 }

@@ -1,4 +1,12 @@
-import { type ClefResponse, type Clip, type Game, NotFound, socketPath, Unauthorized } from "@strix/contracts"
+import {
+  type ClefResponse,
+  type Clip,
+  type Game,
+  NotFound,
+  type Scoresheet,
+  socketPath,
+  Unauthorized,
+} from "@strix/contracts"
 import { DurableObject } from "cloudflare:workers"
 import { eventsFromPassOne } from "../classify/events-from-pass-one.ts"
 import { type PassOneReading, ReadingError, readPassOne } from "../classify/reading.ts"
@@ -25,6 +33,7 @@ import {
   saveAnswer,
   saveClip,
   saveGame,
+  saveScoresheet,
 } from "./store.ts"
 
 const probePath = (gameId: string): string => `/api/games/${gameId}/probe.jpg`
@@ -97,6 +106,14 @@ export class GameDO extends DurableObject<Env> {
 
   create(game: Game): void {
     saveGame(this.ctx.storage.sql, game)
+  }
+
+  importGame(game: Game, scoresheet: Scoresheet): void {
+    const { storage } = this.ctx
+    storage.transactionSync(() => {
+      saveGame(storage.sql, game)
+      saveScoresheet(storage.sql, scoresheet)
+    })
   }
 
   async clipReady(clip: Clip): Promise<void> {

@@ -139,7 +139,9 @@ const lookupIn = async (settings: Settings, gameIds: ReadonlyArray<number>): Pro
 export const surfacesFor =
   (env: Env): SurfaceLookup =>
   async (gameIds) => {
-    if (env.FIXTURES === "1") return { kind: "ok", ids: FIXTURE_IDS }
+    if (env.FIXTURES === "1") {
+      return env.FIXTURES_NO_SURFACES === "1" ? { kind: "unavailable" } : { kind: "ok", ids: FIXTURE_IDS }
+    }
     const settings = settingsOf(env)
     if (settings === undefined) return { kind: "unavailable" }
     try {

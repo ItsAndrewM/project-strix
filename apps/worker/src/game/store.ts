@@ -16,6 +16,7 @@ import {
   type GameState,
   type GameStatus,
   Rendition,
+  Scoresheet,
 } from "@strix/contracts"
 import { mergeAdjacent, type Window } from "@strix/domain"
 import { Schema } from "effect"
@@ -39,6 +40,10 @@ const decodeResponse = Schema.decodeUnknownSync(ClefResponseJson)
 const GameEventJson = jsonOf(GameEvent)
 const encodeEvent = Schema.encodeSync(GameEventJson)
 const decodeEvent = Schema.decodeUnknownSync(GameEventJson)
+
+const ScoresheetJson = jsonOf(Scoresheet)
+const encodeScoresheet = Schema.encodeSync(ScoresheetJson)
+const decodeScoresheet = Schema.decodeUnknownSync(ScoresheetJson)
 
 type ClipRow = {
   idx: number
@@ -83,6 +88,19 @@ export const saveGame = (sql: SqlStorage, game: Game): void => {
 export const readGame = (sql: SqlStorage): Game | undefined => {
   const [row] = sql.exec<JsonRow>("SELECT json FROM game WHERE id = 1").toArray()
   return row === undefined ? undefined : decodeGame(row.json)
+}
+
+export const saveScoresheet = (sql: SqlStorage, scoresheet: Scoresheet): void => {
+  sql.exec(
+    "INSERT INTO scoresheets (fetched_at, json) VALUES (?, ?)",
+    scoresheet.fetchedAt,
+    encodeScoresheet(scoresheet),
+  )
+}
+
+export const latestScoresheet = (sql: SqlStorage): Scoresheet | undefined => {
+  const [row] = sql.exec<JsonRow>("SELECT json FROM scoresheets ORDER BY id DESC LIMIT 1").toArray()
+  return row === undefined ? undefined : decodeScoresheet(row.json)
 }
 
 export const changeGame = (sql: SqlStorage, change: (game: Game) => Game): Game => {

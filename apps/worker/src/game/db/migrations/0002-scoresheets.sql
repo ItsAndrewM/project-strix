@@ -1,0 +1,5 @@
+CREATE TABLE scoresheets (
+  id INTEGER PRIMARY KEY,
+  fetched_at INTEGER NOT NULL,
+  json TEXT NOT NULL
+) STRICT;

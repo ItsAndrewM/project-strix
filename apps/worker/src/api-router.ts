@@ -13,10 +13,13 @@ import type { Caller } from "./access.ts"
 import type { Env } from "./env.ts"
 import { errorResponse } from "./error-response.ts"
 import { insertGame, listGames } from "./games-index/games-index.ts"
+import { importGame, seasonGames } from "./gamesheet/import-routes.ts"
 import { logOutage, logRefusal, type Outage, type Refused, routeOf } from "./logs.ts"
 
 const INTERNAL_HEADER_PREFIX = "x-strix-"
 const GAMES_PATH = "/api/games"
+const SEASON_GAMES_PATH = /^\/api\/seasons\/(?<id>\d+)\/games$/
+const IMPORTS_PATH = "/api/imports"
 const GAME_PATH = /^\/api\/games\/(?<id>[^/]+)(?:\/.*)?$/
 const NO_STORE = { "cache-control": "no-store" }
 
@@ -85,9 +88,22 @@ const routeGames = (request: Request, route: string, env: Env): Promise<Response
   return Promise.resolve(new Response(null, { status: 405, headers: { allow: "GET, POST", ...NO_STORE } }))
 }
 
+const routeGamesheet = (request: Request, route: string, env: Env, pathname: string): Promise<Response> | undefined => {
+  const seasonId = SEASON_GAMES_PATH.exec(pathname)?.groups?.["id"]
+  if (seasonId !== undefined && request.method === "GET") {
+    return seasonGames(request, env, Number(seasonId)).catch(unavailable(route, "gateway-unavailable"))
+  }
+  if (pathname === IMPORTS_PATH && request.method === "POST") {
+    return importGame(request, env).catch(unavailable(route, "gateway-unavailable"))
+  }
+  return undefined
+}
+
 const routeUser = (request: Request, route: string, email: string, env: Env): Promise<Response> => {
   const { pathname } = new URL(request.url)
   if (pathname === GAMES_PATH) return routeGames(request, route, env)
+  const gamesheet = routeGamesheet(request, route, env, pathname)
+  if (gamesheet !== undefined) return gamesheet
   const id = GAME_PATH.exec(pathname)?.groups?.["id"]
   if (id === undefined) return Promise.resolve(errorResponse(new NotFound()))
   return env.GAME.getByName(id).fetch(forGame(request, email)).catch(unavailable(route, "game-unavailable"))
