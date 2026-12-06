@@ -39,3 +39,5 @@ export const rangesFor = (durationMs: number): ReadonlyArray<Range> => {
   }
   return ranges
 }
+
+export const clipIndexAt = (videoMs: number): number => Math.floor(videoMs / STEP_MS)
