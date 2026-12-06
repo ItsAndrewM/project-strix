@@ -4,7 +4,15 @@
  * mapping as the real one; only the HTTP fetch differs. A 404 on a game detail is `undefined`; every other failure
  * throws.
  */
-import { type Scoresheet, type SheetGoal, type SheetPenalty, type SheetPlayer, type Side } from "@strix/contracts"
+import {
+  Clock,
+  type Scoresheet,
+  type SheetGoal,
+  type SheetPenalty,
+  type SheetPlayer,
+  type Side,
+} from "@strix/contracts"
+import { clockSeconds } from "@strix/domain"
 import { Schema } from "effect"
 import type { Env } from "../env.ts"
 import { fixtureTransport } from "./fixture-gateway.ts"
@@ -110,18 +118,13 @@ type BoxGoalRow = typeof BoxGoal.Type
 type BoxPenaltyRow = typeof BoxPenalty.Type
 type SeasonSideRow = typeof SeasonSide.Type
 
-const CLOCK = /^\d{1,3}:[0-5]\d$/
+const isClock = Schema.is(Clock)
 const JERSEY = /^\d{1,2}$/
 
 const periodOf = (raw: string): number | null => {
   if (/^[1-3]$/.test(raw)) return Number.parseInt(raw, 10)
   const overtime = /^ot_(\d+)$/.exec(raw)
   return overtime?.[1] === undefined ? null : 3 + Number.parseInt(overtime[1], 10)
-}
-
-const clockRemaining = (clock: string): number => {
-  const [minutes = "0", seconds = "0"] = clock.split(":")
-  return Number.parseInt(minutes, 10) * 60 + Number.parseInt(seconds, 10)
 }
 
 const playerOf = (row: LineupRow): SheetPlayer => ({
@@ -153,7 +156,7 @@ const inGameOrder = <Row>(
     for (const row of rows) {
       const { period, clockTime } = timing(row)
       const periodNumber = periodOf(period)
-      if (periodNumber !== null && CLOCK.test(clockTime)) {
+      if (periodNumber !== null && isClock(clockTime)) {
         slots.push({ side, period: periodNumber, clock: clockTime, row })
       }
     }
@@ -163,7 +166,7 @@ const inGameOrder = <Row>(
   return slots.sort(
     (a, b) =>
       a.period - b.period ||
-      clockRemaining(b.clock) - clockRemaining(a.clock) ||
+      clockSeconds(b.clock) - clockSeconds(a.clock) ||
       Number(a.side === "away") - Number(b.side === "away"),
   )
 }
