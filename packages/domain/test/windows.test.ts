@@ -1,12 +1,23 @@
 import fc from "fast-check"
 import { describe, expect, it } from "vitest"
-import { RANGE_MS, STEP_MS, WINDOW_MS, rangesFor, windowsFor } from "../src/index.ts"
+import { RANGE_MS, STEP_MS, WINDOW_MS, clipIndexAt, rangesFor, windowsFor } from "../src/index.ts"
 
 const FOUR_HOURS_MS = 4 * 60 * 60 * 1000
 
 describe("constants", () => {
   it("uses 30 s windows every 25 s in 10 minute ranges", () => {
     expect([WINDOW_MS, STEP_MS, RANGE_MS]).toEqual([30_000, 25_000, 600_000])
+  })
+})
+
+describe("clipIndexAt", () => {
+  it.each([
+    { videoMs: 0, index: 0 },
+    { videoMs: 24_999, index: 0 },
+    { videoMs: 25_000, index: 1 },
+    { videoMs: 65_000, index: 2 },
+  ])("puts $videoMs ms in clip $index", ({ videoMs, index }) => {
+    expect(clipIndexAt(videoMs)).toBe(index)
   })
 })
 
