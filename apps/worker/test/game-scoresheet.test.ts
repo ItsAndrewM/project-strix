@@ -2,9 +2,11 @@ import type { Clip, Game, PlacedScoresheet } from "@strix/contracts"
 import { WINDOW_MS } from "@strix/domain"
 import { env, runInDurableObject } from "cloudflare:test"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { recordData } from "../src/game/recordings.ts"
 import { refreshScoresheet } from "../src/game/scoresheet.ts"
-import { readGame } from "../src/game/store.ts"
+import { readGame, saveRecordings } from "../src/game/store.ts"
 import type { Gateway } from "../src/gamesheet/gateway.ts"
+import type { DataProgress } from "../src/slicer/protocol.ts"
 import { GOAL } from "./answers.ts"
 import { applySchema, asDev, clearGames } from "./games.ts"
 
@@ -118,5 +120,33 @@ describe("a game imported in scoresheet mode", () => {
       (_instance, state) => state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM scoresheets").one().n,
     )
     expect(rows).toBe(1)
+  })
+
+  const dataOf = (gameIdInVideo: number): ReadonlyArray<DataProgress> => [
+    { kind: "recording", wallAtZeroMs: 1_796_520_594_000, gameIdInVideo },
+    { kind: "entry", ptsMs: 30_000, type: "goal", side: "away", period: 1, clock: "19:50", playerId: 7009 },
+    { kind: "done" },
+  ]
+
+  const recorded = (id: string, progress: ReadonlyArray<DataProgress>) =>
+    runInDurableObject(env.GAME.getByName(id), (_instance, state) => {
+      saveRecordings(state.storage.sql, [60_000, 60_000])
+      recordData(state.storage.sql, 1, progress)
+      return readGame(state.storage.sql)
+    })
+
+  it("an imported game places its scoresheet from the video's entries", async () => {
+    const { id } = await imported()
+    const game = await recorded(id, dataOf(5001))
+
+    const placed = await scoresheetOf(id)
+    expect(placed.placements["g1"]).toEqual({ placed: "entry", videoMs: 65_000, precisionMs: 60_000, clipIndex: 2 })
+    expect(placed.placements["p1"]).toMatchObject({ placed: "none" })
+    expect(game?.videoGameId).toBe(5001)
+  })
+
+  it("a video of another game is reported", async () => {
+    const { id } = await imported()
+    expect((await recorded(id, dataOf(9999)))?.videoGameId).toBe(9999)
   })
 })

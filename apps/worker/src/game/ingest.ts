@@ -14,6 +14,7 @@ import type { Urls } from "../r2/presign.ts"
 import type { Slicer } from "../slicer/slicer.ts"
 import type { Publish } from "./publish.ts"
 import { queueRanges, runRanges, SLICING_CHECK_MS } from "./ranges.ts"
+import { runData } from "./recordings.ts"
 import { changeGame, forgetClips, readGame, saveRecordings } from "./store.ts"
 
 export interface ActiveJob {
@@ -130,6 +131,7 @@ export const setSource = async (deps: IngestDeps, urls: ReadonlyArray<string>): 
     failure: null,
     source: { kind: "urls", urls: [first, ...others] },
     durationMs: null,
+    videoGameId: null,
   }))
   await storage.setAlarm(attempt.probingSince + PROBE_TIMEOUT_MS)
   await deps.publish(["game", "clips", "events"])
@@ -162,6 +164,7 @@ export const start = async (deps: IngestDeps, crop: Crop | null): Promise<Game> 
   await storage.setAlarm(Date.now() + SLICING_CHECK_MS)
   const announced = deps.publish(["game"])
   deps.ctx.waitUntil(runRanges(deps, ranges))
+  deps.ctx.waitUntil(runData(deps))
   await announced
   return slicing
 }

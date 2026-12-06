@@ -3,11 +3,12 @@
  * cold starts never parse those bytes.
  */
 import type { Env } from "../env.ts"
-import type { ProbeRequest, ProbeResult, SliceProgress, SliceRequest } from "./protocol.ts"
+import type { DataProgress, DataRequest, ProbeRequest, ProbeResult, SliceProgress, SliceRequest } from "./protocol.ts"
 import { containerSlicer } from "./slicer-container.ts"
 
 export interface Slicer {
   probe(req: ProbeRequest): Promise<ProbeResult>
+  data(req: DataRequest, onProgress: (p: DataProgress) => Promise<void>): Promise<void>
   slice(req: SliceRequest, onProgress: (p: SliceProgress) => Promise<void>): Promise<void>
 }
 

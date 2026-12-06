@@ -29,6 +29,8 @@ const CLIPS: readonly ClipFiles[] = [
 
 const NO_FAILURES: FixtureFailures = { probe: false, sliceAfter: null }
 
+const FIXTURE_WALL_AT_ZERO_MS = 1_796_520_594_000
+
 const R2_SCHEME = "r2://"
 
 const countFrom = (value: string | undefined): number | null => {
@@ -85,6 +87,28 @@ export const fixtureSlicer = (bucket: R2Bucket, failures: FixtureFailures = NO_F
   async probe(req) {
     if (failures.probe) throw new Error("fixture probe failed")
     return { ...probeFixture, recordings: recordingsOf(probeFixture.durationMs, req.sources.length) }
+  },
+  async data(_req, onProgress) {
+    await onProgress({ kind: "recording", wallAtZeroMs: FIXTURE_WALL_AT_ZERO_MS, gameIdInVideo: 5001 })
+    await onProgress({
+      kind: "entry",
+      ptsMs: 40_000,
+      type: "goal",
+      side: "away",
+      period: 1,
+      clock: "19:50",
+      playerId: 7009,
+    })
+    await onProgress({
+      kind: "entry",
+      ptsMs: 70_000,
+      type: "penalty",
+      side: "home",
+      period: 1,
+      clock: "19:20",
+      playerId: 6004,
+    })
+    await onProgress({ kind: "done" })
   },
   async slice(req, onProgress) {
     for (const [emitted, window] of req.windows.entries()) {

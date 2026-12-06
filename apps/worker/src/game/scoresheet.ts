@@ -9,14 +9,24 @@ import {
   clipIndexAt,
   elapsedInPeriodSec,
   clockSeconds,
+  placeFromEntries,
   placeSheet,
+  type SheetEvent,
   type SheetMoment,
   type Sighting,
 } from "@strix/domain"
 import type { Gateway } from "../gamesheet/gateway.ts"
 import { logOutage, messageOf } from "../logs.ts"
 import type { Publish } from "./publish.ts"
-import { changeGame, isMachineStatus, latestScoresheet, mergedEventsOf, readGame, saveScoresheet } from "./store.ts"
+import {
+  changeGame,
+  isMachineStatus,
+  latestScoresheet,
+  mergedEventsOf,
+  readEntries,
+  readGame,
+  saveScoresheet,
+} from "./store.ts"
 
 export interface ScoresheetDeps {
   readonly sql: SqlStorage
@@ -62,13 +72,50 @@ const momentsOf = (scoresheet: Scoresheet, fallbackMinutes: number): ReadonlyArr
   ]
 }
 
+const sheetEventsOf = (scoresheet: Scoresheet): ReadonlyArray<SheetEvent> => [
+  ...scoresheet.goals.map((goal) => ({
+    key: goal.key,
+    type: "goal" as const,
+    team: goal.team,
+    period: goal.period,
+    clock: goal.clock,
+    playerId: goal.scorerId,
+  })),
+  ...scoresheet.penalties.map((penalty) => ({
+    key: penalty.key,
+    type: "penalty" as const,
+    team: penalty.team,
+    period: penalty.period,
+    clock: penalty.clock,
+    playerId: penalty.playerId,
+  })),
+]
+
+const entryPlacements = (sql: SqlStorage, scoresheet: Scoresheet) =>
+  placeFromEntries(
+    sheetEventsOf(scoresheet),
+    readEntries(sql).map(({ side, ...entry }) => ({ ...entry, team: side })),
+  )
+
 export const placedScoresheetOf = (sql: SqlStorage): PlacedScoresheet | undefined => {
   const scoresheet = latestScoresheet(sql)
   const game = readGame(sql)
   if (scoresheet === undefined || game === undefined) return undefined
   const placed = placeSheet(momentsOf(scoresheet, game.timing.periodMinutes), sightingsOf(sql))
+  const fromEntries = entryPlacements(sql, scoresheet)
   const placements: Record<string, Placement> = {}
   for (const { key, videoMs, precisionMs, placed: how } of placed) {
+    const entry = fromEntries.get(key)
+    if (entry !== undefined) {
+      const entryMs = Math.round(entry.videoMs)
+      placements[key] = {
+        videoMs: entryMs,
+        precisionMs: Math.round(entry.precisionMs),
+        clipIndex: clipIndexAt(entryMs),
+        placed: "entry",
+      }
+      continue
+    }
     placements[key] = {
       videoMs: videoMs === null ? null : Math.round(videoMs),
       precisionMs: precisionMs === null ? null : Math.round(precisionMs),

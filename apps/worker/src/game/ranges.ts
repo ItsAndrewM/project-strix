@@ -117,7 +117,7 @@ const putsFor = async (deps: IngestDeps, index: number): Promise<SliceWindow["pu
   return { "model-480": model480, "model-720": model720, view }
 }
 
-const sourcesOf = async (deps: IngestDeps, source: Source): Promise<string[]> => {
+export const sourcesOf = async (deps: IngestDeps, source: Source): Promise<string[]> => {
   if (source.kind === "upload") return [await deps.urls.get(source.key)]
   return source.kind === "url" ? [source.url] : [...source.urls]
 }

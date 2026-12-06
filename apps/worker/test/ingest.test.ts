@@ -13,7 +13,7 @@ import {
   RANGE_TIMEOUT_MS,
 } from "../src/game/progress.ts"
 import { checkRanges, queueRanges, runRanges } from "../src/game/ranges.ts"
-import { readGame, readRecordings, saveClip, saveGame } from "../src/game/store.ts"
+import { markRecordingData, readGame, readRecordings, saveClip, saveGame } from "../src/game/store.ts"
 import { listGames } from "../src/games-index/games-index.ts"
 import { urlsFor } from "../src/r2/presign.ts"
 import { fixtureSlicer } from "../src/slicer/fixture-slicer.ts"
@@ -167,6 +167,7 @@ describe("POST /api/games/:id/source", () => {
           recordings: [{ durationMs: 1_800_000 }, { durationMs: 1_750_000 }],
         }
       },
+      data: async () => undefined,
       slice: (req, onProgress) => fixture.slice(req, onProgress),
     }
     const { game, recordings } = await runInDurableObject(env.GAME.getByName(id), async (instance, state) => ({
@@ -189,7 +190,7 @@ describe("POST /api/games/:id/source", () => {
   it("rejects a video URL containing a line break", async () => {
     const { id } = await createGame()
     const probe = vi.fn<Slicer["probe"]>()
-    const slicer: Slicer = { probe, slice: () => Promise.resolve() }
+    const slicer: Slicer = { probe, data: () => Promise.resolve(), slice: () => Promise.resolve() }
     const refusal = await runInDurableObject(env.GAME.getByName(id), async (instance, state) => {
       try {
         await setSource(depsWith(instance, state, id, slicer), ["https://video.example.test/a.mp4\nfile '/etc/passwd'"])
@@ -212,6 +213,7 @@ describe("POST /api/games/:id/source", () => {
         durationMs: recordings.reduce((total, { durationMs }) => total + durationMs, 0),
         recordings,
       }),
+      data: async () => undefined,
       slice: (req, onProgress) => fixture.slice(req, onProgress),
     })
     const put = env.BUCKET.put.bind(env.BUCKET)
@@ -326,13 +328,14 @@ describe("POST /api/games/:id/start", () => {
     spySends()
     await postJson(`/api/games/${id}/start`, { crop: null })
     await settled(id)
-    await vi.waitFor(() =>
-      expect(messages).toEqual([
+    await vi.waitFor(() => {
+      expect(messages.filter((message) => message === changed("events", "game"))).toHaveLength(1)
+      expect(messages.filter((message) => message !== changed("events", "game"))).toEqual([
         changed("game"),
         ...FIXTURE_WINDOWS.map(() => changed("clips", "game")),
         changed("game"),
-      ]),
-    )
+      ])
+    })
   })
 
   it("arms the progress alarm while slicing", async () => {
@@ -466,6 +469,7 @@ describe("the slicing alarm", () => {
           classification: "pending",
         })
       }
+      markRecordingData(state.storage.sql, 0, "done")
       state.storage.kv.put("ranges", ranges)
       await state.storage.setAlarm(Date.now() + 60_000)
     })
@@ -617,6 +621,7 @@ describe("the slicing alarm", () => {
       queueRanges(state.storage, 1, Date.now())
       const overtaken: Slicer = {
         probe: () => Promise.reject(new Error("not probed here")),
+        data: async () => undefined,
         slice: async (_req, onProgress) => {
           instance.active.set(0, { slot: 1, attempt: 2 })
           await onProgress({ kind: "done" })
@@ -639,6 +644,7 @@ describe("the slicing alarm", () => {
       const fixture = fixtureSlicer(env.BUCKET)
       const overtaken: Slicer = {
         probe: (req) => fixture.probe(req),
+        data: async () => undefined,
         slice: async (req, onProgress) => {
           const ranges = state.storage.kv.get<Ranges>("ranges") ?? {}
           state.storage.kv.put("ranges", { ...ranges, 0: { status: "running", startedAt: Date.now(), attempts: 2 } })
@@ -793,6 +799,7 @@ describe("a window the slicer could not cut", () => {
     const fixture = fixtureSlicer(env.BUCKET)
     const skipsTheMiddle: Slicer = {
       probe: () => Promise.reject(new Error("not probed here")),
+      data: async () => undefined,
       async slice(req, onProgress) {
         const [first, middle, last] = req.windows
         if (first === undefined || middle === undefined || last === undefined) throw new Error("expected 3 windows")
@@ -831,6 +838,7 @@ describe("the slicer slots", () => {
     const slots: number[] = []
     const done: Slicer = {
       probe: () => Promise.reject(new Error("not probed here")),
+      data: async () => undefined,
       slice: (_req, onProgress) => onProgress({ kind: "done" }),
     }
     await runInDurableObject(env.GAME.getByName(id), async (instance, state) => {
@@ -863,6 +871,7 @@ describe("the slicer slots", () => {
       queueRanges(state.storage, 1, Date.now())
       const reporting: Slicer = {
         probe: () => Promise.reject(new Error("not probed here")),
+        data: async () => undefined,
         slice: async (req, onProgress) => {
           seen.push(state.storage.kv.get<Ranges>("ranges")?.[0]?.progressAt)
           await onProgress({ kind: "failed", index: req.windows[0]?.index ?? 0, reason: "test" })
@@ -881,6 +890,7 @@ describe("the slicer slots", () => {
 describe("a slicer with no capacity", () => {
   const full: Slicer = {
     probe: () => Promise.reject(new Error("not probed here")),
+    data: async () => undefined,
     slice: () => Promise.reject(new Error("slicer /slice answered 503: There is no Container instance available")),
   }
 
@@ -926,6 +936,7 @@ describe("a range whose job outlives the alarm", () => {
       const fixture = fixtureSlicer(env.BUCKET)
       const late: Slicer = {
         probe: (req) => fixture.probe(req),
+        data: async () => undefined,
         slice: (req, onProgress) => {
           state.storage.kv.put("ranges", timedOut)
           return finish(fixture)(req, onProgress)
@@ -995,6 +1006,7 @@ describe("a source shorter than one window", () => {
     const fixture = fixtureSlicer(env.BUCKET)
     const short: Slicer = {
       probe: async (req) => ({ ...(await fixture.probe(req)), durationMs: SHORT_MS }),
+      data: async () => undefined,
       slice: (req, onProgress) => fixture.slice(req, onProgress),
     }
     const probedGame = await runInDurableObject(env.GAME.getByName(id), (instance, state) =>

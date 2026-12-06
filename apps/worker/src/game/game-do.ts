@@ -23,6 +23,7 @@ import { type ActiveJob, checkProbe, type IngestDeps, probeKey, setSource, start
 import { serveThumb, serveView } from "./media.ts"
 import { type Publish, publisherFor } from "./publish.ts"
 import { checkRanges } from "./ranges.ts"
+import { checkData } from "./recordings.ts"
 import { refreshScoresheet } from "./scoresheet.ts"
 import { acceptSocket, answerClose, type Broadcast, broadcastTo, heartbeat } from "./sockets.ts"
 import {
@@ -105,6 +106,7 @@ export class GameDO extends DurableObject<Env> {
     const deps = this.ingestDeps(game.id)
     await checkProbe(deps)
     await checkRanges(deps)
+    await checkData(deps)
   }
 
   create(game: Game): void {

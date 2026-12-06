@@ -5,12 +5,14 @@
 import { Container, getContainer } from "@cloudflare/containers"
 import type { Env } from "../env.ts"
 import {
+  type DataProgress,
+  type DataRequest,
+  decodeDataProgress,
   decodeProbeResult,
   decodeSliceProgress,
   isJsonObject,
   type JsonValue,
   type ProbeRequest,
-  type SliceProgress,
   type SliceRequest,
   textOf,
 } from "./protocol.ts"
@@ -38,7 +40,7 @@ const errorOf = (body: string): string => {
   return error ?? body
 }
 
-const post = async (send: Send, path: string, body: ProbeRequest | SliceRequest): Promise<Response> => {
+const post = async (send: Send, path: string, body: ProbeRequest | SliceRequest | DataRequest): Promise<Response> => {
   const response = await send(
     new Request(`http://slicer${path}`, {
       method: "POST",
@@ -50,13 +52,7 @@ const post = async (send: Send, path: string, body: ProbeRequest | SliceRequest)
   return response
 }
 
-const progressOf = (line: string): SliceProgress => {
-  const progress = decodeSliceProgress(parsed(line))
-  if (progress === null) throw new Error(`slicer sent an unexpected progress line: ${line}`)
-  return progress
-}
-
-async function* linesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+const linesOf = async function* (body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   let pending = ""
   for await (const chunk of body.pipeThrough(new TextDecoderStream())) {
     const lines = `${pending}${chunk}`.split("\n")
@@ -66,14 +62,20 @@ async function* linesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string
   yield pending
 }
 
-const follow = async (body: ReadableStream<Uint8Array>, onProgress: (p: SliceProgress) => Promise<void>) => {
+const follow = async <Progress extends { kind: string }>(
+  body: ReadableStream<Uint8Array>,
+  decode: (value: JsonValue) => Progress | null,
+  onProgress: (p: Progress) => Promise<void>,
+  job: string,
+) => {
   for await (const line of linesOf(body)) {
     if (line.trim() === "") continue
-    const progress = progressOf(line)
+    const progress = decode(parsed(line))
+    if (progress === null) throw new Error(`slicer sent an unexpected progress line: ${line}`)
     await onProgress(progress)
     if (progress.kind === "done") return
   }
-  throw new Error("slice stream ended without done")
+  throw new Error(`${job} stream ended without done`)
 }
 
 export const slicerOver = (send: Send): Slicer => ({
@@ -85,7 +87,12 @@ export const slicerOver = (send: Send): Slicer => ({
   async slice(req, onProgress) {
     const response = await post(send, "/slice", req)
     if (response.body === null) throw new Error("slice stream ended without done")
-    await follow(response.body, onProgress)
+    await follow(response.body, decodeSliceProgress, onProgress, "slice")
+  },
+  async data(req, onProgress: (p: DataProgress) => Promise<void>) {
+    const response = await post(send, "/data", req)
+    if (response.body === null) throw new Error("data stream ended without done")
+    await follow(response.body, decodeDataProgress, onProgress, "data")
   },
 })
 

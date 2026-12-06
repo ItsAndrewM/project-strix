@@ -73,3 +73,11 @@ export const logClassificationFailure = (gameId: string, clipIndex: number, reas
 export const logShotsUnreadable = (id: string, cause: string): void => {
   console.warn({ event: "shots-unreadable", id, cause })
 }
+
+export const logDataRetry = (gameId: string, recordingIndex: number, cause: unknown): void => {
+  console.warn({ event: "data-retried", gameId, recordingIndex, cause: messageOf(cause) })
+}
+
+export const logDataFailure = (gameId: string, recordingIndex: number, cause: unknown): void => {
+  console.error({ event: "data-failed", gameId, recordingIndex, cause: messageOf(cause) })
+}

@@ -136,6 +136,7 @@ export const forgetClips = (sql: SqlStorage): void => {
   sql.exec("DELETE FROM events")
   sql.exec("DELETE FROM clips")
   sql.exec("DELETE FROM recordings")
+  sql.exec("DELETE FROM entries")
 }
 
 export type RecordingData = "pending" | "done" | "none" | "failed"
@@ -146,6 +147,39 @@ export interface RecordingRow {
   readonly wallAtZeroMs: number | null
   readonly gameIdInVideo: number | null
   readonly data: RecordingData
+}
+
+export interface EntryRow {
+  readonly type: "goal" | "penalty"
+  readonly side: "home" | "away"
+  readonly period: number
+  readonly clock: string
+  readonly playerId: number | null
+  readonly videoMs: number
+}
+
+export const readEntries = (sql: SqlStorage): ReadonlyArray<EntryRow> =>
+  sql
+    .exec<{
+      type: EntryRow["type"]
+      side: EntryRow["side"]
+      period: number
+      clock: string
+      player_id: number | null
+      video_ms: number
+    }>("SELECT type, side, period, clock, player_id, video_ms FROM entries ORDER BY video_ms, id")
+    .toArray()
+    .map((row) => ({
+      type: row.type,
+      side: row.side,
+      period: row.period,
+      clock: row.clock,
+      playerId: row.player_id,
+      videoMs: row.video_ms,
+    }))
+
+export const markRecordingData = (sql: SqlStorage, index: number, data: RecordingData): void => {
+  sql.exec("UPDATE recordings SET data = ? WHERE idx = ?", data, index)
 }
 
 export const saveRecordings = (sql: SqlStorage, durations: ReadonlyArray<number>): void => {

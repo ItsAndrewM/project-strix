@@ -187,3 +187,31 @@ export function decodeSliceProgress(value: JsonValue): SliceProgress | null {
   if (value.kind === "failed") return decodeFailed(value)
   return value.kind === "done" ? { kind: "done" } : null
 }
+
+function optionalCount(value: JsonValue | undefined): number | null | undefined {
+  return value === null ? null : (countOf(value) ?? undefined)
+}
+
+function decodeRecordingLine(value: JsonObject): DataProgress | null {
+  const wallAtZeroMs = optionalCount(value.wallAtZeroMs)
+  const gameIdInVideo = optionalCount(value.gameIdInVideo)
+  return wallAtZeroMs === undefined || gameIdInVideo === undefined
+    ? null
+    : { kind: "recording", wallAtZeroMs, gameIdInVideo }
+}
+
+function decodeEntryLine(value: JsonObject): DataProgress | null {
+  const [ptsMs, period, clock] = [countOf(value.ptsMs), countOf(value.period), textOf(value.clock)]
+  const playerId = optionalCount(value.playerId)
+  const { type, side } = value
+  if (ptsMs === null || period === null || clock === null || playerId === undefined) return null
+  if ((type !== "goal" && type !== "penalty") || (side !== "home" && side !== "away")) return null
+  return { kind: "entry", ptsMs, type, side, period, clock, playerId }
+}
+
+export function decodeDataProgress(value: JsonValue): DataProgress | null {
+  if (!isJsonObject(value)) return null
+  if (value.kind === "recording") return decodeRecordingLine(value)
+  if (value.kind === "entry") return decodeEntryLine(value)
+  return value.kind === "done" ? { kind: "done" } : null
+}
