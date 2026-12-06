@@ -63,9 +63,16 @@ const forgetAttempt = async (deps: IngestDeps): Promise<void> => {
 
 const invalid = (path: string) => new InvalidInput({ fieldErrors: [{ path, issue: "invalid" }] })
 
-const isWebUrl = (url: string): boolean => {
-  const protocol = URL.parse(url)?.protocol
-  return protocol === "http:" || protocol === "https:"
+const hasControlCharacter = (text: string): boolean =>
+  [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0
+    return code < 0x20 || code === 0x7f
+  })
+
+const webHref = (url: string): string | null => {
+  if (hasControlCharacter(url)) return null
+  const parsed = URL.parse(url)
+  return parsed?.protocol === "http:" || parsed?.protocol === "https:" ? parsed.href : null
 }
 
 const existingGame = (sql: SqlStorage): Game => {
@@ -93,19 +100,25 @@ const probe = async (deps: IngestDeps, sources: string[], attempt: ProbeAttempt)
     await deps.env.BUCKET.put(probeKey(deps.gameId), bytesOf(result.frameJpegBase64), {
       httpMetadata: { contentType: "image/jpeg" },
     })
-    saveRecordings(
-      storage.sql,
-      result.recordings.map(({ durationMs }) => durationMs),
-    )
-    return settleProbe(storage, attempt, (game) => ({ ...game, status: "created", durationMs: result.durationMs }))
+    return settleProbe(storage, attempt, (game) => {
+      saveRecordings(
+        storage.sql,
+        result.recordings.map(({ durationMs }) => durationMs),
+      )
+      return { ...game, status: "created", durationMs: result.durationMs }
+    })
   } catch (cause) {
-    return settleProbe(storage, attempt, (game) => ({ ...game, status: "failed", failure: messageOf(cause) }))
+    return settleProbe(storage, attempt, (game) => {
+      saveRecordings(storage.sql, [])
+      return { ...game, status: "failed", failure: messageOf(cause) }
+    })
   }
 }
 
 export const setSource = async (deps: IngestDeps, urls: ReadonlyArray<string>): Promise<Game> => {
-  const [first, ...rest] = urls
-  if (first === undefined || !urls.every(isWebUrl)) throw invalid("url")
+  const sources = urls.map(webHref).filter((href) => href !== null)
+  const [first, ...others] = sources
+  if (first === undefined || sources.length !== urls.length) throw invalid("url")
   const { storage } = deps.ctx
   if (!SOURCE_SETTABLE.has(existingGame(storage.sql).status)) throw invalid("status")
   await forgetAttempt(deps)
@@ -115,12 +128,12 @@ export const setSource = async (deps: IngestDeps, urls: ReadonlyArray<string>): 
     ...game,
     status: "probing",
     failure: null,
-    source: { kind: "urls", urls: [first, ...rest] },
+    source: { kind: "urls", urls: [first, ...others] },
     durationMs: null,
   }))
   await storage.setAlarm(attempt.probingSince + PROBE_TIMEOUT_MS)
   await deps.publish(["game", "clips", "events"])
-  const probed = await probe(deps, [...urls], attempt)
+  const probed = await probe(deps, sources, attempt)
   await deps.publish(["game"])
   return probed
 }

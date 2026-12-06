@@ -28,6 +28,15 @@ describe("decodeSliceRequest", () => {
   })
 })
 
+describe("decodeSliceRequest sources", () => {
+  it.each([
+    ["a file URL", ["file:///etc/passwd"]],
+    ["a source with a line break", ["https://h.example/a\nb"]],
+  ])("refuses %s", (_, sources) => {
+    expect(decodeSliceRequest({ ...sliceRequestFixture, sources })).toBeNull()
+  })
+})
+
 describe("decodeProbeResult", () => {
   it("decodes the committed probe fixture", () => {
     expect(decodeProbeResult(probeFixture)).toEqual(probeFixture)

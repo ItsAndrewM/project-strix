@@ -29,6 +29,8 @@ describe("decodeSliceRequest", () => {
     ["a missing source list", { sources: null }],
     ["an empty source list", { sources: [] }],
     ["a source list holding a number", { sources: ["https://x/y.mp4", 1] }],
+    ["a file URL", { sources: ["file:///etc/passwd"] }],
+    ["a source with a line break", { sources: ["https://h.example/a\nb"] }],
     ["a crop missing its height", { crop: { x: 0, y: 0, width: 400 } }],
     ["a fractional crop", { crop: { x: 0.5, y: 0, width: 400, height: 60 } }],
     ["a crop with no width", { crop: { x: 0, y: 0, width: 0, height: 60 } }],

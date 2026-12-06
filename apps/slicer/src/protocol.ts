@@ -62,10 +62,23 @@ export function countOf(value: JsonValue | undefined): number | null {
   return Number.isInteger(value) && Number(value) >= 0 ? Number(value) : null
 }
 
+export function hasControlCharacter(text: string): boolean {
+  return [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0
+    return code < 0x20 || code === 0x7f
+  })
+}
+
+function isWebSource(source: string | null): source is string {
+  if (source === null || hasControlCharacter(source)) return false
+  const protocol = URL.parse(source)?.protocol
+  return protocol === "http:" || protocol === "https:"
+}
+
 function decodeSources(value: JsonValue | undefined): string[] | null {
   if (!Array.isArray(value) || value.length === 0) return null
   const sources = value.map(textOf)
-  return sources.every((source) => source !== null) ? sources : null
+  return sources.every(isWebSource) ? sources : null
 }
 
 function decodeCrop(value: JsonValue | undefined): Crop | null {

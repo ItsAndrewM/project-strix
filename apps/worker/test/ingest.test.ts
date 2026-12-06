@@ -186,6 +186,57 @@ describe("POST /api/games/:id/source", () => {
     ])
   })
 
+  it("rejects a video URL containing a line break", async () => {
+    const { id } = await createGame()
+    const probe = vi.fn<Slicer["probe"]>()
+    const slicer: Slicer = { probe, slice: () => Promise.resolve() }
+    const refusal = await runInDurableObject(env.GAME.getByName(id), async (instance, state) => {
+      try {
+        await setSource(depsWith(instance, state, id, slicer), ["https://video.example.test/a.mp4\nfile '/etc/passwd'"])
+        return null
+      } catch (cause) {
+        return cause
+      }
+    })
+
+    expect(refusal).toMatchObject({ _tag: "InvalidInput", fieldErrors: [{ path: "url", issue: "invalid" }] })
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  it("a superseded probe leaves the newer source's recordings alone", async () => {
+    const { id } = await createGame()
+    const fixture = fixtureSlicer(env.BUCKET)
+    const answering = (recordings: Array<{ durationMs: number }>): Slicer => ({
+      probe: async (req) => ({
+        ...(await fixture.probe(req)),
+        durationMs: recordings.reduce((total, { durationMs }) => total + durationMs, 0),
+        recordings,
+      }),
+      slice: (req, onProgress) => fixture.slice(req, onProgress),
+    })
+    const put = env.BUCKET.put.bind(env.BUCKET)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const holdFirstPut = vi.spyOn(env.BUCKET, "put").mockImplementationOnce((...args) => held.then(() => put(...args)))
+
+    const recordings = await runInDurableObject(env.GAME.getByName(id), async (instance, state) => {
+      const first = setSource(
+        depsWith(instance, state, id, answering([{ durationMs: 1_800_000 }, { durationMs: 1_750_000 }])),
+        [SOURCE_URL, "https://video.example.test/game-2.mp4"],
+      )
+      await vi.waitFor(() => expect(holdFirstPut).toHaveBeenCalled())
+      await setSource(depsWith(instance, state, id, answering([{ durationMs: 1_000 }])), [SOURCE_URL])
+      release()
+      await first
+      return readRecordings(state.storage.sql)
+    })
+
+    expect(recordings).toMatchObject([{ durationMs: 1_000, data: "pending" }])
+    expect(recordings).toHaveLength(1)
+  })
+
   it("serves the probe frame as a private JPEG", async () => {
     const id = await probed()
     const response = await asDev(`/api/games/${id}/probe.jpg`)

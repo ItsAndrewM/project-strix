@@ -1,4 +1,12 @@
-import { countOf, isJsonObject, type Crop, type JsonValue, type Rendition, textOf } from "./protocol.ts"
+import {
+  countOf,
+  hasControlCharacter,
+  isJsonObject,
+  type Crop,
+  type JsonValue,
+  type Rendition,
+  textOf,
+} from "./protocol.ts"
 
 export type BitrateCaps = { readonly [rendition in Rendition]: number }
 
@@ -40,12 +48,14 @@ const CONCAT_INPUT = ["-f", "concat", "-safe", "0", "-protocol_whitelist", "file
 
 const quoted = (source: string): string => `'${source.replaceAll("'", "'\\''")}'`
 
-export const concatListText = (sources: readonly string[], durationsMs: readonly number[]): string =>
-  [
+export const concatListText = (sources: readonly string[], durationsMs: readonly number[]): string => {
+  if (sources.some(hasControlCharacter)) throw new Error("a source contains a control character")
+  return [
     "ffconcat version 1.0",
     ...sources.flatMap((source, at) => [`file ${quoted(source)}`, `duration ${seconds(durationsMs[at] ?? 0)}`]),
     "",
   ].join("\n")
+}
 
 const inputArgs = ({ kind, path }: SliceInput): string[] =>
   kind === "concat" ? [...CONCAT_INPUT, "-i", path] : ["-i", path]
