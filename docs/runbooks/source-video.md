@@ -13,6 +13,18 @@ export R2_ACCESS_KEY_ID=...        # the token from docs/runbooks/setup.md step 
 export R2_SECRET_ACCESS_KEY=...
 ```
 
+## From LiveBarn
+
+Open the game from the import list's **Open on LiveBarn** link. Download each recording that covers the game, then
+join them in order:
+
+```bash
+printf "file '%s'\n" part-1.mp4 part-2.mp4 > list.txt
+ffmpeg -f concat -safe 0 -i list.txt -c copy game.mp4
+```
+
+Then continue with the upload and URL steps below, using `game.mp4` as the file.
+
 ## 1. Download at 720p
 
 720p is all Strix uses: the model sees 480p and the viewer gets 720p. A three-hour broadcast is about 3 GB at this

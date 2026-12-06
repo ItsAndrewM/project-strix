@@ -7,6 +7,14 @@ export const Shell = () => (
         <Link to="/" className="text-lg font-semibold tracking-tight">
           Strix
         </Link>
+        <nav className="ml-6 flex items-center gap-4 text-sm text-muted-foreground">
+          <Link to="/" activeOptions={{ exact: true }} className="hover:text-foreground [&.active]:text-foreground">
+            Games
+          </Link>
+          <Link to="/import" className="hover:text-foreground [&.active]:text-foreground">
+            Import
+          </Link>
+        </nav>
       </div>
     </header>
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
