@@ -1,7 +1,7 @@
 import { Context, Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
 import { Clip } from "./clip.ts"
-import { InvalidInput, NotFound, Unauthorized } from "./errors.ts"
+import { InvalidInput, NotFound, ServiceUnavailable, Unauthorized } from "./errors.ts"
 import { GameEvent } from "./event.ts"
 import { Crop, Game, NewGame } from "./game.ts"
 import { NewImport, PlacedScoresheet, SeasonGamesPage } from "./scoresheet.ts"
@@ -78,7 +78,7 @@ export class ScoresheetGroup extends HttpApiGroup.make("scoresheet")
     HttpApiEndpoint.post("refreshScoresheet", "/games/:id/scoresheet/refresh", {
       params: byId,
       success: PlacedScoresheet,
-      error: NotFound,
+      error: [NotFound, ServiceUnavailable],
     }),
   ) {}
 

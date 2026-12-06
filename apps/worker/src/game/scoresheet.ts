@@ -4,7 +4,7 @@
  * computed on every read from the newest snapshot and the stored events, so it never depends on the order answers
  * arrived in.
  */
-import { NotFound, type PlacedScoresheet, type Placement, type Scoresheet } from "@strix/contracts"
+import { NotFound, type PlacedScoresheet, type Placement, type Scoresheet, ServiceUnavailable } from "@strix/contracts"
 import {
   clipIndexAt,
   elapsedInPeriodSec,
@@ -14,8 +14,9 @@ import {
   type Sighting,
 } from "@strix/domain"
 import type { Gateway } from "../gamesheet/gateway.ts"
+import { logOutage, messageOf } from "../logs.ts"
 import type { Publish } from "./publish.ts"
-import { isMachineStatus, latestScoresheet, mergedEventsOf, readGame, saveScoresheet } from "./store.ts"
+import { changeGame, isMachineStatus, latestScoresheet, mergedEventsOf, readGame, saveScoresheet } from "./store.ts"
 
 export interface ScoresheetDeps {
   readonly sql: SqlStorage
@@ -75,11 +76,16 @@ export const placedScoresheetOf = (sql: SqlStorage): PlacedScoresheet | undefine
 }
 
 export const refreshScoresheet = async (deps: ScoresheetDeps, gateway: Gateway): Promise<PlacedScoresheet> => {
-  const gameId = readGame(deps.sql)?.gamesheet?.gameId
-  if (gameId === undefined) throw new NotFound()
-  const detail = await gateway.gameDetail(gameId)
+  const game = readGame(deps.sql)
+  const gameId = game?.gamesheet?.gameId
+  if (game === undefined || gameId === undefined) throw new NotFound()
+  const detail = await gateway.gameDetail(gameId).catch((cause: unknown) => {
+    logOutage("gateway-unavailable", `POST /api/games/${game.id}/scoresheet/refresh`, messageOf(cause))
+    throw new ServiceUnavailable()
+  })
   if (detail === undefined) throw new NotFound()
   saveScoresheet(deps.sql, detail.scoresheet)
+  changeGame(deps.sql, (current) => current)
   await deps.publish(["events", "game"])
   const placed = placedScoresheetOf(deps.sql)
   if (placed === undefined) throw new NotFound()

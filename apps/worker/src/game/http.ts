@@ -9,6 +9,7 @@ import {
   invalidInputFrom,
   NotFound,
   type PlacedScoresheet,
+  ServiceUnavailable,
   Unauthorized,
 } from "@strix/contracts"
 import { Cause, Effect, ErrorReporter, Layer } from "effect"
@@ -111,7 +112,12 @@ const scoresheetHandlers = (sql: SqlStorage, actions: GameActions) =>
       )
       .handle("refreshScoresheet", () =>
         Effect.tryPromise({ try: () => actions.refreshScoresheet(), catch: (cause) => cause }).pipe(
-          Effect.catchIf((error): error is NotFound => error instanceof NotFound, Effect.fail, Effect.die),
+          Effect.catchIf(
+            (error): error is NotFound | ServiceUnavailable =>
+              error instanceof NotFound || error instanceof ServiceUnavailable,
+            Effect.fail,
+            Effect.die,
+          ),
         ),
       ),
   )

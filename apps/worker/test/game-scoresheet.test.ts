@@ -1,8 +1,9 @@
 import type { Clip, Game, PlacedScoresheet } from "@strix/contracts"
 import { WINDOW_MS } from "@strix/domain"
 import { env, runInDurableObject } from "cloudflare:test"
-import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { refreshScoresheet } from "../src/game/scoresheet.ts"
+import { readGame } from "../src/game/store.ts"
 import type { Gateway } from "../src/gamesheet/gateway.ts"
 import { GOAL } from "./answers.ts"
 import { applySchema, asDev, clearGames } from "./games.ts"
@@ -92,5 +93,30 @@ describe("a game imported in scoresheet mode", () => {
       (_instance, state) => state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM scoresheets").one().n,
     )
     expect(rows).toBe(2)
+    const storedEvents = await runInDurableObject(
+      env.GAME.getByName(id),
+      (_instance, state) => readGame(state.storage.sql)?.counts.events,
+    )
+    expect(storedEvents).toBe(3)
+  })
+
+  it("refresh answers service unavailable when the gateway fails and stores nothing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const { id } = await imported()
+    const gateway: Gateway = {
+      seasonGames: () => Promise.reject(new Error("not used")),
+      gameDetail: () => Promise.reject(new Error("gateway down")),
+    }
+
+    await expect(
+      runInDurableObject(env.GAME.getByName(id), (_instance, state) =>
+        refreshScoresheet({ sql: state.storage.sql, publish: async () => undefined }, gateway),
+      ),
+    ).rejects.toMatchObject({ _tag: "ServiceUnavailable" })
+    const rows = await runInDurableObject(
+      env.GAME.getByName(id),
+      (_instance, state) => state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM scoresheets").one().n,
+    )
+    expect(rows).toBe(1)
   })
 })
