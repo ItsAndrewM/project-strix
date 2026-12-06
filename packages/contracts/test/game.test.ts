@@ -53,7 +53,7 @@ describe("Game", () => {
     status: "created",
     failure: null,
     crop: null,
-    source: null,
+    source: { kind: "url", url: "https://example.test/a.mp4" },
     durationMs: null,
     createdAt: 1,
     counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
@@ -63,6 +63,7 @@ describe("Game", () => {
   it("decodes a game stored before the GameSheet link existed", () => {
     const decoded = Schema.decodeUnknownSync(gameCodec)(stored)
     expect(decoded.gamesheet).toBeNull()
+    expect(decoded.videoGameId).toBeNull()
 
     const gamesheet = { gameId: 5001, seasonId: 1001, surfaceId: "771" }
     const encoded = Schema.encodeSync(gameCodec)({ ...decoded, gamesheet })

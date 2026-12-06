@@ -13,7 +13,7 @@ export const useAddGame = () => {
   const add = useMutation({
     mutationFn: async ({ game, url }: { readonly game: NewGame; readonly url: string }) => {
       const created = await create.mutateAsync(game)
-      return api.request((client) => client.games.setSource({ params: { id: created.id }, payload: { url } }))
+      return api.request((client) => client.games.setSource({ params: { id: created.id }, payload: { urls: [url] } }))
     },
     onSuccess: cacheGame,
   })

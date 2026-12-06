@@ -15,7 +15,7 @@ const thumbKey = (id: string) => `thumbs/${id}/0.jpg`
 
 const startedGame = async (): Promise<string> => {
   const { id } = await createGame()
-  expect((await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })).status).toBe(200)
+  expect((await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })).status).toBe(200)
   vi.spyOn(env.CLASSIFY, "send").mockResolvedValue(SENT)
   expect((await postJson(`/api/games/${id}/start`, { crop: null })).status).toBe(200)
   await vi.waitFor(async () => expect(await env.BUCKET.head(viewKey(id))).not.toBeNull(), {

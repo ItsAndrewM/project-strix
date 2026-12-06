@@ -33,7 +33,7 @@ export const asDev = (path: string, init: RequestInit<IncomingRequestCfPropertie
   return worker.fetch(new Request(`${ORIGIN}${path}`, init), env, ctx)
 }
 
-type Payload = NewGame | { readonly url: string } | { readonly crop: Crop | null }
+type Payload = NewGame | { readonly urls: readonly [string, ...string[]] } | { readonly crop: Crop | null }
 
 export const postJson = (path: string, body: Payload) =>
   asDev(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
@@ -61,4 +61,5 @@ export const gameAt = (id: string, createdAt: number): Game => ({
   createdAt,
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
   gamesheet: null,
+  videoGameId: null,
 })

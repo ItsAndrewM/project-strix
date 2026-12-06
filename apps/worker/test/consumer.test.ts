@@ -22,7 +22,7 @@ const clipKey = (id: string, index: number) => `clips/${id}/${index}/model-480.m
 const startedAutoGame = async (): Promise<{ id: string; jobs: ReadonlyArray<ClassifyJob> }> => {
   const created = await postJson("/api/games", { ...NEW_GAME, mode: "auto" })
   const { id }: { id: string } = await created.json()
-  expect((await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })).status).toBe(200)
+  expect((await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })).status).toBe(200)
   const sends = vi.spyOn(env.CLASSIFY, "send").mockResolvedValue(SENT)
   expect((await postJson(`/api/games/${id}/start`, { crop: null })).status).toBe(200)
   await vi.waitFor(async () => expect((await gameOf(id)).status).toBe("classifying"), { timeout: 10_000, interval: 25 })

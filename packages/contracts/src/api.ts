@@ -26,7 +26,7 @@ export class GamesGroup extends HttpApiGroup.make("games")
   .add(
     HttpApiEndpoint.post("setSource", "/games/:id/source", {
       params: byId,
-      payload: Schema.Struct({ url: Schema.String }),
+      payload: Schema.Struct({ urls: Schema.NonEmptyArray(Schema.String) }),
       success: Game,
       error: NotFound,
     }),

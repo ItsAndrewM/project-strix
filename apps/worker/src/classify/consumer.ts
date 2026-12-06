@@ -26,7 +26,7 @@ export const base64Of = (bytes: Uint8Array): string => {
   return btoa(chunks.join(""))
 }
 
-const requestFor = (game: Game, clip: Clip, base64: string): ClefRequest => ({
+const requestFor = (game: Pick<Game, "home" | "away">, clip: Clip, base64: string): ClefRequest => ({
   model: "clef-omni",
   state: { game: { home: game.home, away: game.away }, clip: { index: clip.index, startMs: clip.startMs } },
   questions: passOneQuestions(game.home, game.away),

@@ -53,6 +53,7 @@ describe("POST /api/games", () => {
       durationMs: null,
       createdAt: expect.any(Number),
       gamesheet: null,
+      videoGameId: null,
       counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
     })
     expect(game.createdAt).toBeGreaterThanOrEqual(before)

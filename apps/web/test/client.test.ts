@@ -22,6 +22,7 @@ const GAME: Game = {
   createdAt: Date.UTC(2026, 9, 21),
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
   gamesheet: null,
+  videoGameId: null,
 }
 
 const json = (status: number, body: string) =>
@@ -53,7 +54,9 @@ describe("connectApi", () => {
 
   it("sends a POST body as application/json, which the Worker requires", async () => {
     const { api, requests } = server(async () => json(200, JSON.stringify(GAME)))
-    await api.request((client) => client.games.setSource({ params: { id: "game-1" }, payload: { url: "https://v" } }))
+    await api.request((client) =>
+      client.games.setSource({ params: { id: "game-1" }, payload: { urls: ["https://v"] } }),
+    )
     expect(requests.map((request) => request.headers.get("content-type"))).toEqual(["application/json"])
   })
 

@@ -42,7 +42,7 @@ const rangesOf = (id: string) =>
 
 const probed = async (): Promise<string> => {
   const { id } = await createGame()
-  const response = await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })
+  const response = await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })
   expect(response.status).toBe(200)
   return id
 }
@@ -140,7 +140,7 @@ afterEach(() => {
 describe("POST /api/games/:id/source", () => {
   it("probes the source, storing its duration and the probe frame", async () => {
     const { id } = await createGame()
-    const response = await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })
+    const response = await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })
 
     expect(response.status).toBe(200)
     const game: Game = await response.json()
@@ -175,14 +175,14 @@ describe("POST /api/games/:id/source", () => {
   it("announces probing and then the probed game on the socket", async () => {
     const { id } = await createGame()
     const messages = await listen(id)
-    await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })
+    await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })
     await vi.waitFor(() => expect(messages).toEqual([changed("game", "clips", "events"), changed("game")]))
   })
 
   it("leaves a game whose probe fails failed with the reason, never probing", async () => {
     flags({ FIXTURES_FAIL_PROBE: "1" })
     const { id } = await createGame()
-    const response = await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })
+    const response = await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ status: "failed", failure: "fixture probe failed", durationMs: null })
@@ -194,7 +194,7 @@ describe("POST /api/games/:id/source", () => {
     "answers 400 naming the url when given %s",
     async (url) => {
       const { id } = await createGame()
-      const response = await postJson(`/api/games/${id}/source`, { url })
+      const response = await postJson(`/api/games/${id}/source`, { urls: [url] })
       expect(response.status).toBe(400)
       expect(await response.json()).toEqual({ _tag: "InvalidInput", fieldErrors: [{ path: "url", issue: "invalid" }] })
       expect(await gameOf(id)).toMatchObject({ status: "created", source: null })
@@ -202,7 +202,7 @@ describe("POST /api/games/:id/source", () => {
   )
 
   it("answers 404 to a game that was never created", async () => {
-    const response = await postJson("/api/games/unknown/source", { url: SOURCE_URL })
+    const response = await postJson("/api/games/unknown/source", { urls: [SOURCE_URL] })
     expect(response.status).toBe(404)
   })
 })
@@ -670,7 +670,7 @@ describe("the probing alarm", () => {
 
   it("lets a game stuck probing be given its source again", async () => {
     const id = await probing(Date.now())
-    const response = await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })
+    const response = await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ status: "created", durationMs: FIXTURE_DURATION_MS })
@@ -887,7 +887,7 @@ describe("re-sourcing a game that failed while slicing", () => {
     flags({ FIXTURES_FAIL_SLICE_AFTER: undefined })
     const messages = await listen(id)
 
-    const response = await postJson(`/api/games/${id}/source`, { url: SOURCE_URL })
+    const response = await postJson(`/api/games/${id}/source`, { urls: [SOURCE_URL] })
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ status: "created", failure: null, counts: { clips: 0 } })
     expect(await clipsOf(id)).toEqual([])

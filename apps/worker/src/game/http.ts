@@ -79,7 +79,7 @@ const gamesHandlers = (sql: SqlStorage, actions: GameActions) =>
       .handleRaw("listGames", () => Effect.sync(notFoundResponse))
       .handleRaw("createGame", () => Effect.sync(notFoundResponse))
       .handle("getGame", () => Effect.map(existingGame(sql), (game) => ({ ...game, counts: countsOf(sql) })))
-      .handle("setSource", ({ payload }) => acted(() => actions.setSource(payload.url)))
+      .handle("setSource", ({ payload }) => acted(() => actions.setSource(payload.urls[0])))
       .handle("startGame", ({ payload }) => acted(() => actions.start(payload.crop))),
   )
 

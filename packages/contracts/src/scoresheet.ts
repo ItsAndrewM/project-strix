@@ -59,7 +59,7 @@ export const Placement = Schema.Struct({
   videoMs: Schema.NullOr(Schema.Int),
   precisionMs: Schema.NullOr(Schema.Int),
   clipIndex: Schema.NullOr(Schema.Int),
-  placed: Schema.Literals(["anchor", "between", "none"]),
+  placed: Schema.Literals(["entry", "anchor", "between", "none"]),
 })
 export type Placement = typeof Placement.Type
 

@@ -75,6 +75,7 @@ describe("POST /api/imports", () => {
       home: { name: "Ridge Owls", jersey: "white", roster: [4, 10, 30] },
       away: { name: "Harbour Seals", jersey: "red", roster: [9, 14, 31] },
       gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771" },
+      videoGameId: null,
     })
     expect(await listGames(env.DB)).toHaveLength(1)
   })

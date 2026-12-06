@@ -29,6 +29,7 @@ const failedGame: Game = {
   createdAt: 0,
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
   gamesheet: null,
+  videoGameId: null,
 }
 
 type Answer = (request: Request) => Response
@@ -68,7 +69,7 @@ describe("GameBody", () => {
     const [request] = requests
     expect(request?.method).toBe("POST")
     expect(request?.url).toBe(`${BASE}/api/games/g1/source`)
-    expect(await request?.json()).toEqual({ url: VIDEO })
+    expect(await request?.json()).toEqual({ urls: [VIDEO] })
   })
 
   it("asks for a video source on a created game that has none", () => {

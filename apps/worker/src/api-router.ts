@@ -68,6 +68,7 @@ const gameFrom = (newGame: NewGame): Game => ({
   createdAt: Date.now(),
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
   gamesheet: null,
+  videoGameId: null,
 })
 
 const createGame = async (request: Request, env: Env): Promise<Response> => {

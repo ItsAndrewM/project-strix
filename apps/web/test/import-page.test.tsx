@@ -64,6 +64,7 @@ const imported: Game = {
   createdAt: 0,
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
   gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771" },
+  videoGameId: null,
 }
 
 type Answer = (request: Request) => Response

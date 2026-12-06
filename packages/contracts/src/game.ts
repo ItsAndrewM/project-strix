@@ -49,6 +49,7 @@ export type Crop = typeof Crop.Type
 
 export const Source = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("url"), url: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("urls"), urls: Schema.NonEmptyArray(Schema.String) }),
   Schema.Struct({ kind: Schema.Literal("upload"), key: Schema.String }),
 ])
 export type Source = typeof Source.Type
@@ -100,6 +101,7 @@ export const Game = Schema.Struct({
   createdAt: Schema.Int,
   counts: GameCounts,
   gamesheet: Schema.NullOr(GamesheetLink).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  videoGameId: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Game = typeof Game.Type
 

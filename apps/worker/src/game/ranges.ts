@@ -120,7 +120,12 @@ const putsFor = async (deps: IngestDeps, index: number): Promise<SliceWindow["pu
 const sliceRequestFor = async (deps: IngestDeps, range: Range): Promise<SliceRequest> => {
   const game = readGame(deps.ctx.storage.sql)
   if (game?.source == null) throw new Error("a started game has no source")
-  const source = game.source.kind === "url" ? game.source.url : await deps.urls.get(game.source.key)
+  const source =
+    game.source.kind === "upload"
+      ? await deps.urls.get(game.source.key)
+      : game.source.kind === "url"
+        ? game.source.url
+        : game.source.urls[0]
   const windows = await Promise.all(
     range.windows.map(async ({ index, startMs, durationMs }) => ({
       index,

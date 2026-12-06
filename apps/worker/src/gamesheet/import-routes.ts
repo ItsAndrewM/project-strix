@@ -90,6 +90,7 @@ const importedGame = (newImport: NewImport, scoresheet: Scoresheet, surfaceId: s
   createdAt: Date.now(),
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
   gamesheet: { gameId: scoresheet.gamesheetGameId, seasonId: scoresheet.seasonId, surfaceId },
+  videoGameId: null,
 })
 
 const surfaceOf = async (env: Env, gameId: number): Promise<string | null> => {

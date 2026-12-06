@@ -51,7 +51,8 @@ export const useSetSource = (id: string) => {
   const { api } = useApp()
   const cacheGame = useCacheGame()
   return useMutation({
-    mutationFn: (url: string) => api.request((client) => client.games.setSource({ params: { id }, payload: { url } })),
+    mutationFn: (url: string) =>
+      api.request((client) => client.games.setSource({ params: { id }, payload: { urls: [url] } })),
     onSuccess: cacheGame,
   })
 }
