@@ -60,7 +60,11 @@
             "penalized": { "id": null, "type": "players" },
             "penalty": { "period": "2", "clockTime": "10:00", "label": "Hooking", "length": "2" }
           },
-          { "penalized": { "id": 6004, "type": "players" }, "penalty": null }
+          { "penalized": { "id": 6004, "type": "players" }, "penalty": null },
+          {
+            "penalized": { "id": "6004", "type": "players" },
+            "penalty": { "period": "4", "clockTime": "03:00", "label": "Roughing", "length": "2" }
+          }
         ],
         "visitor": [
           {

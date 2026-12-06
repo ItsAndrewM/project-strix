@@ -138,10 +138,10 @@ type TimedPenalty = BoxPenaltyRow & { readonly penalty: NonNullable<BoxPenaltyRo
 const isClock = Schema.is(Clock)
 const JERSEY = /^\d{1,2}$/
 const DIGITS = /^\d+$/
-const SURFACE_ID = /^[1-9]\d*$/
+const POSITIVE_INT = /^[1-9]\d*$/
 
 const periodOf = (raw: string): number | null => {
-  if (/^[1-3]$/.test(raw)) return Number.parseInt(raw, 10)
+  if (POSITIVE_INT.test(raw)) return Number.parseInt(raw, 10)
   const overtime = /^ot_(\d+)$/.exec(raw)
   return overtime?.[1] === undefined ? null : 3 + Number.parseInt(overtime[1], 10)
 }
@@ -253,7 +253,7 @@ const startOf = (game: {
 
 const surfaceIdOf = (raw: string | null | undefined): string | null => {
   const trimmed = raw?.trim() ?? ""
-  return SURFACE_ID.test(trimmed) ? trimmed : null
+  return POSITIVE_INT.test(trimmed) ? trimmed : null
 }
 
 const detailOf = (data: typeof GameDetailData.Type, fetchedAt: number): GameDetail => {

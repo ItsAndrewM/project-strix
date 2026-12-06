@@ -53,6 +53,7 @@ describe("the data gateway client", () => {
     expect(result?.scoresheet.penalties).toEqual([
       { key: "p1", team: "home", period: 2, clock: "10:00", playerId: null, label: "Hooking", minutes: 2 },
       { key: "p2", team: "away", period: 2, clock: "05:00", playerId: 7009, label: null, minutes: null },
+      { key: "p3", team: "home", period: 4, clock: "03:00", playerId: 6004, label: "Roughing", minutes: 2 },
     ])
     expect(result?.scoresheet.scheduledStart).toBe("2026-11-16T18:00:00")
     expect(result?.scoresheet.periodMinutes).toEqual([20, 20, 20, 5])
