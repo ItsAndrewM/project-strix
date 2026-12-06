@@ -44,6 +44,23 @@ export type SliceProgress =
   | { kind: "failed"; index: number; reason: string }
   | { kind: "done" }
 
+export interface DataRequest {
+  source: string
+}
+
+export type DataProgress =
+  | { kind: "recording"; wallAtZeroMs: number | null; gameIdInVideo: number | null }
+  | {
+      kind: "entry"
+      ptsMs: number
+      type: "goal" | "penalty"
+      side: "home" | "away"
+      period: number
+      clock: string
+      playerId: number | null
+    }
+  | { kind: "done" }
+
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | JsonObject
 
 export type JsonObject = { readonly [key: string]: JsonValue }
@@ -73,6 +90,11 @@ function isWebSource(source: string | null): source is string {
   if (source === null || hasControlCharacter(source)) return false
   const protocol = URL.parse(source)?.protocol
   return protocol === "http:" || protocol === "https:"
+}
+
+function decodeSource(value: JsonValue | undefined): string | null {
+  const source = textOf(value)
+  return isWebSource(source) ? source : null
 }
 
 function decodeSources(value: JsonValue | undefined): string[] | null {
@@ -107,6 +129,12 @@ function decodeWindows(value: JsonValue | undefined): Array<SliceWindow> | null 
   if (!Array.isArray(value)) return null
   const windows = value.map(decodeWindow)
   return windows.every((window) => window !== null) ? windows : null
+}
+
+export function decodeDataRequest(value: JsonValue): DataRequest | null {
+  if (!isJsonObject(value)) return null
+  const source = decodeSource(value.source)
+  return source === null ? null : { source }
 }
 
 export function decodeSliceRequest(value: JsonValue): SliceRequest | null {

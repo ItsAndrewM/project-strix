@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { decodeProbeRequest, decodeSliceRequest, type JsonValue, type SliceRequest } from "../src/protocol.ts"
+import {
+  decodeDataRequest,
+  decodeProbeRequest,
+  decodeSliceRequest,
+  type JsonValue,
+  type SliceRequest,
+} from "../src/protocol.ts"
 
 const fixture: JsonValue = JSON.parse(readFileSync(new URL("../fixtures/slice-request.json", import.meta.url), "utf8"))
 
@@ -67,5 +73,19 @@ describe("decodeProbeRequest", () => {
     ["a string frame offset", { sources: ["https://x/y.mp4"], frameAtMs: "1000" }],
   ])("rejects %s", (_, body) => {
     expect(decodeProbeRequest(body)).toBeNull()
+  })
+})
+
+describe("decodeDataRequest", () => {
+  it("decodes a web source", () => {
+    expect(decodeDataRequest({ source: "https://x/y.mp4" })).toEqual({ source: "https://x/y.mp4" })
+  })
+
+  it.each([
+    ["a file URL", { source: "file:///etc/passwd" }],
+    ["a source with a line break", { source: "https://h.example/a\nb" }],
+    ["a source list", { source: ["https://x/y.mp4"] }],
+  ])("rejects %s", (_, body) => {
+    expect(decodeDataRequest(body)).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import sliceRequestFixture from "../../slicer/fixtures/slice-request.json"
 import probeFixture from "../fixtures/probe.json"
 import {
+  decodeDataRequest,
   decodeProbeResult,
   decodeSliceProgress,
   decodeSliceRequest,
@@ -34,6 +35,19 @@ describe("decodeSliceRequest sources", () => {
     ["a source with a line break", ["https://h.example/a\nb"]],
   ])("refuses %s", (_, sources) => {
     expect(decodeSliceRequest({ ...sliceRequestFixture, sources })).toBeNull()
+  })
+})
+
+describe("decodeDataRequest", () => {
+  it("decodes a web source", () => {
+    expect(decodeDataRequest({ source: "https://x/y.mp4" })).toEqual({ source: "https://x/y.mp4" })
+  })
+
+  it.each([
+    ["a file URL", { source: "file:///etc/passwd" }],
+    ["a source with a line break", { source: "https://h.example/a\nb" }],
+  ])("refuses %s", (_, body) => {
+    expect(decodeDataRequest(body)).toBeNull()
   })
 })
 

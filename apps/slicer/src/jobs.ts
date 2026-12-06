@@ -9,9 +9,12 @@ import { spawn } from "node:child_process"
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { type DataPacket, readDataTrack } from "./data-track.ts"
 import {
   type BitrateCaps,
   concatListText,
+  dataBytesArgs,
+  dataListingArgs,
   FULL_CAPS,
   frameArgs,
   frameAtFor,
@@ -23,6 +26,8 @@ import {
   sliceArgs,
 } from "./ffmpeg.ts"
 import {
+  type DataProgress,
+  type DataRequest,
   type JsonValue,
   type ProbeRequest,
   type ProbeResult,
@@ -208,4 +213,30 @@ export async function runSlice(req: SliceRequest, emit: (p: SliceProgress) => vo
       emit({ kind: "done" })
     },
   )
+}
+
+export const dataPacketsOf = (listing: string, bytes: Uint8Array): DataPacket[] => {
+  let offset = 0
+  return listing
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [time = "", size = ""] = line.trim().split(",")
+      const [ptsMs, length] = [Math.round(Number(time) * 1000), Number(size)]
+      if (!Number.isFinite(ptsMs) || !Number.isInteger(length) || length < 0) {
+        throw new Error(`unreadable data packet line: ${line.slice(0, 80)}`)
+      }
+      const packet = { ptsMs, bytes: bytes.subarray(offset, offset + length) }
+      offset += length
+      return packet
+    })
+}
+
+export async function runData(req: DataRequest, emit: (p: DataProgress) => void, stop = NEVER): Promise<void> {
+  if (stop.aborted) return
+  const deadline = Date.now() + WINDOW_BUDGET_MS
+  const listing = (await run("ffprobe", dataListingArgs(req.source), deadline, stop)).toString("utf8")
+  const bytes = listing.trim() === "" ? Buffer.alloc(0) : await run("ffmpeg", dataBytesArgs(req.source), deadline, stop)
+  if (stop.aborted) return
+  for (const progress of readDataTrack(dataPacketsOf(listing, bytes))) emit(progress)
 }

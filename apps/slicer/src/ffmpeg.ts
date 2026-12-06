@@ -168,3 +168,29 @@ export const readProbe = (output: JsonValue): ProbeFacts | null => {
   const height = isJsonObject(video) ? countOf(video.height) : null
   return durationMs === null || width === null || height === null ? null : { durationMs, width, height }
 }
+
+export const dataListingArgs = (source: string): string[] => [
+  "-v",
+  "error",
+  "-select_streams",
+  "d:0",
+  "-show_entries",
+  "packet=pts_time,size",
+  "-of",
+  "csv=p=0",
+  source,
+]
+
+export const dataBytesArgs = (source: string): string[] => [
+  "-v",
+  "error",
+  "-i",
+  source,
+  "-map",
+  "0:d:0",
+  "-c",
+  "copy",
+  "-f",
+  "data",
+  "-",
+]

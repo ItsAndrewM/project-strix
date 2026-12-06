@@ -1,8 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { text } from "node:stream/consumers"
 import { abortOnDisconnect } from "./disconnect.ts"
-import { reasonOf, runProbe, runSlice } from "./jobs.ts"
+import { reasonOf, runData, runProbe, runSlice } from "./jobs.ts"
 import {
+  type DataProgress,
+  decodeDataRequest,
   decodeProbeRequest,
   decodeSliceRequest,
   type JsonValue,
@@ -36,21 +38,35 @@ const probe = async (req: IncomingMessage, res: ServerResponse): Promise<void> =
   }
 }
 
-const slice = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-  const stop = abortOnDisconnect(res)
-  const request = decodeSliceRequest(await readJson(req))
-  if (request === null) return sendJson(res, 400, { error: "expected { sources, crop, windows }" })
-  const emit = (progress: SliceProgress): void => {
+const streamProgress = async <Progress extends SliceProgress | DataProgress>(
+  res: ServerResponse,
+  job: (emit: (progress: Progress) => void) => Promise<void>,
+): Promise<void> => {
+  const emit = (progress: Progress): void => {
     if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson" })
     res.write(`${JSON.stringify(progress)}\n`)
   }
   try {
-    await runSlice(request, emit, stop)
+    await job(emit)
     res.end()
   } catch (cause) {
     if (res.headersSent) res.end()
     else sendJson(res, 500, { error: reasonOf(cause) })
   }
+}
+
+const slice = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+  const stop = abortOnDisconnect(res)
+  const request = decodeSliceRequest(await readJson(req))
+  if (request === null) return sendJson(res, 400, { error: "expected { sources, crop, windows }" })
+  await streamProgress<SliceProgress>(res, (emit) => runSlice(request, emit, stop))
+}
+
+const data = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+  const stop = abortOnDisconnect(res)
+  const request = decodeDataRequest(await readJson(req))
+  if (request === null) return sendJson(res, 400, { error: "expected { source }" })
+  await streamProgress<DataProgress>(res, (emit) => runData(request, emit, stop))
 }
 
 const health = async (_: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -62,6 +78,7 @@ const ROUTES = new Map([
   ["GET /health", health],
   ["POST /probe", probe],
   ["POST /slice", slice],
+  ["POST /data", data],
 ])
 
 const server = createServer((req, res) => {
