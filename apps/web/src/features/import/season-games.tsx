@@ -14,14 +14,12 @@ export const SeasonGames = ({ seasonId }: { readonly seasonId: number }) => {
   if (query.data === undefined) {
     return <QueryError bare message={describeError(query.error ?? new Error())} onRetry={() => void query.refetch()} />
   }
-  const pages = query.data.pages
-  const games = pages.flatMap((page) => page.games)
-  const surfaces = pages.at(-1)?.surfaces ?? "unavailable"
-  if (games.length === 0) return <Message>No games in this season.</Message>
+  const rows = query.data.pages.flatMap(({ games, surfaces }) => games.map((game) => ({ game, surfaces })))
+  if (rows.length === 0) return <Message>No games in this season.</Message>
   return (
     <div className="grid gap-3">
       <ul className="grid gap-2">
-        {games.map((game) => (
+        {rows.map(({ game, surfaces }) => (
           <li key={game.gamesheetGameId} className="rounded-xl border px-4 py-3">
             <SeasonGameRow game={game} surfaces={surfaces} />
           </li>
