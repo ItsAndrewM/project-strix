@@ -1,0 +1,67 @@
+{
+  "status": "success",
+  "data": {
+    "game": {
+      "id": 5003,
+      "seasonId": 1001,
+      "scheduledStartTime": "2026-11-16T18:00:00",
+      "periods": { "1": 20, "2": 20, "3": 20, "ot_1": 5 },
+      "broadcasters": { "livebarn": { "surfaceId": "880" } }
+    },
+    "teams": {
+      "home": { "id": 9101, "title": "Ridge Owls" },
+      "visitor": { "id": 9202, "title": "Harbour Seals" }
+    },
+    "lineups": {
+      "home": { "players": [{ "id": 6004, "number": "4", "firstName": "Dana", "lastName": "Okafor" }], "goalies": [] },
+      "visitor": { "players": [{ "id": 7009, "number": "9", "firstName": "Sam", "lastName": "Reyes" }], "goalies": [] }
+    },
+    "boxScore": {
+      "goals": {
+        "home": [
+          {
+            "period": "1",
+            "clockTime": "15:10",
+            "scorer": null,
+            "assist1": null,
+            "assist2": null,
+            "ppg": false,
+            "shg": false,
+            "en": false
+          },
+          {
+            "period": "so",
+            "clockTime": "04:44",
+            "scorer": 6004,
+            "assist1": null,
+            "assist2": null,
+            "ppg": false,
+            "shg": false,
+            "en": false
+          }
+        ],
+        "visitor": [
+          {
+            "period": "ot_1",
+            "clockTime": "02:30",
+            "scorer": 7009,
+            "assist1": null,
+            "assist2": null,
+            "ppg": false,
+            "shg": false,
+            "en": false
+          }
+        ]
+      },
+      "penalties": {
+        "home": [
+          {
+            "penalized": { "id": null, "type": "players" },
+            "penalty": { "period": "2", "clockTime": "10:00", "label": "Hooking", "length": "2" }
+          }
+        ],
+        "visitor": []
+      }
+    }
+  }
+}

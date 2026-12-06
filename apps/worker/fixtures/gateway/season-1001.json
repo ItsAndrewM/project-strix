@@ -1,0 +1,21 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "game": {
+        "id": 5001,
+        "scheduledStartTime": "2026-11-14T19:30:00",
+        "home": { "id": 9101, "title": "Ridge Owls", "scoreboard": [{ "final": 0 }] },
+        "visitor": { "id": 9202, "title": "Harbour Seals", "scoreboard": [{ "final": 1 }] }
+      }
+    },
+    {
+      "game": {
+        "id": 5002,
+        "scheduledStartTime": "2026-11-15T14:00:00",
+        "home": { "id": 9303, "title": "Lakeshore Gulls", "scoreboard": [{ "final": 3 }] },
+        "visitor": { "id": 9404, "title": "Cedar Hill Foxes", "scoreboard": [{ "final": 2 }] }
+      }
+    }
+  ]
+}

@@ -66,6 +66,23 @@ pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
 Paste the **Access Key ID** at the first prompt and the **Secret Access Key** at the second. If wrangler says there is
 no Worker called `strix` yet and offers to create one, answer yes.
 
+## 6b. GameSheet access
+
+The season import reads GameSheet's Data Gateway and Firestore. Set all five as Worker secrets; the `local`
+environment sets none of them and uses fixtures.
+
+```bash
+cd "$(git rev-parse --show-toplevel)/apps/worker"
+pnpm exec wrangler secret put DATA_GATEWAY_URL
+pnpm exec wrangler secret put DATA_GATEWAY_API_KEY
+pnpm exec wrangler secret put FIRESTORE_PROJECT_ID
+pnpm exec wrangler secret put FIRESTORE_CLIENT_EMAIL
+pnpm exec wrangler secret put FIRESTORE_PRIVATE_KEY
+```
+
+`DATA_GATEWAY_URL` is the gateway's base URL with no trailing slash. The Firestore values come from a read-only
+service account key.
+
 ## 7. Access application
 
 In **Zero Trust** (team domain `https://misty-wildflower-0505.cloudflareaccess.com`), first check

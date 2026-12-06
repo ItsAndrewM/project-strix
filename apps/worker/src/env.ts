@@ -15,7 +15,12 @@ export interface Env {
   readonly R2_ACCESS_KEY_ID?: string
   readonly R2_SECRET_ACCESS_KEY?: string
   readonly R2_ENDPOINT?: string
-  readonly FIXTURES?: "1"
+  readonly DATA_GATEWAY_URL?: string
+  readonly DATA_GATEWAY_API_KEY?: string
+  readonly FIRESTORE_PROJECT_ID?: string
+  readonly FIRESTORE_CLIENT_EMAIL?: string
+  readonly FIRESTORE_PRIVATE_KEY?: string
+  readonly FIXTURES?: "1" | undefined
   readonly FIXTURES_FAIL_PROBE?: "1"
   readonly FIXTURES_FAIL_SLICE_AFTER?: string
 }
