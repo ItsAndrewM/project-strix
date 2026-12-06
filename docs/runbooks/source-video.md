@@ -20,7 +20,7 @@ join them in order:
 
 ```bash
 printf "file '%s'\n" part-1.mp4 part-2.mp4 > list.txt
-ffmpeg -f concat -safe 0 -i list.txt -c copy game.mp4
+ffmpeg -f concat -safe 0 -i list.txt -c copy -movflags +faststart game.mp4
 ```
 
 Then continue with the upload and URL steps below, using `game.mp4` as the file.
