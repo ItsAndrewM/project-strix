@@ -1,4 +1,4 @@
-import type { Level, Mode } from "@strix/contracts"
+import type { Level, ManualMode } from "@strix/contracts"
 
 export const LEVEL_OPTIONS: ReadonlyArray<{ readonly value: Level; readonly label: string }> = [
   { value: "youth-running", label: "Youth, running time" },
@@ -6,7 +6,7 @@ export const LEVEL_OPTIONS: ReadonlyArray<{ readonly value: Level; readonly labe
   { value: "junior-pro", label: "Junior / pro" },
 ]
 
-export const MODE_OPTIONS: ReadonlyArray<{ readonly value: Mode; readonly label: string }> = [
+export const MODE_OPTIONS: ReadonlyArray<{ readonly value: ManualMode; readonly label: string }> = [
   { value: "auto", label: "Auto" },
   { value: "review", label: "Review" },
 ]

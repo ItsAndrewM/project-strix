@@ -1,9 +1,12 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 export const Side = Schema.Literals(["home", "away"])
 export type Side = typeof Side.Type
 
-export const Mode = Schema.Literals(["auto", "review"])
+export const ManualMode = Schema.Literals(["auto", "review"])
+export type ManualMode = typeof ManualMode.Type
+
+export const Mode = Schema.Literals(["auto", "review", "scoresheet"])
 export type Mode = typeof Mode.Type
 
 export const Level = Schema.Literals(["youth-running", "youth-stop", "junior-pro"])
@@ -66,12 +69,19 @@ export const NewGame = Schema.Struct({
   name: Schema.NonEmptyString,
   home: Team,
   away: Team,
-  mode: Mode,
+  mode: ManualMode,
   level: Level,
   thresholds: Schema.optional(Thresholds),
   timing: Schema.optional(Timing),
 })
 export type NewGame = typeof NewGame.Type
+
+export const GamesheetLink = Schema.Struct({
+  gameId: Schema.Int,
+  seasonId: Schema.Int,
+  surfaceId: Schema.NullOr(Schema.String),
+})
+export type GamesheetLink = typeof GamesheetLink.Type
 
 export const Game = Schema.Struct({
   id: Schema.String,
@@ -89,6 +99,7 @@ export const Game = Schema.Struct({
   durationMs: Schema.NullOr(Schema.Int),
   createdAt: Schema.Int,
   counts: GameCounts,
+  gamesheet: Schema.NullOr(GamesheetLink).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Game = typeof Game.Type
 

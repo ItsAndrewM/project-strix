@@ -27,6 +27,7 @@ const failedGame: Game = {
   durationMs: 75_000,
   createdAt: 0,
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
+  gamesheet: null,
 }
 
 type Answer = (request: Request) => Response

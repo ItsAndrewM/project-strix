@@ -1,11 +1,17 @@
-import type { Mode } from "@strix/contracts"
+import type { ManualMode } from "@strix/contracts"
 import { useId } from "react"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { MODE_OPTIONS } from "./constants.ts"
 
 const modeIn = (values: ReadonlyArray<string>) => MODE_OPTIONS.find((option) => values.includes(option.value))?.value
 
-export const ModeField = ({ mode, onChange }: { readonly mode: Mode; readonly onChange: (mode: Mode) => void }) => {
+export const ModeField = ({
+  mode,
+  onChange,
+}: {
+  readonly mode: ManualMode
+  readonly onChange: (mode: ManualMode) => void
+}) => {
   const id = useId()
   return (
     <div className="grid content-start gap-1.5">

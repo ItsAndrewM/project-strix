@@ -1,4 +1,4 @@
-export type Mode = "auto" | "review"
+export type Mode = "auto" | "review" | "scoresheet"
 
 export interface Thresholds {
   autoSave: number
@@ -11,7 +11,7 @@ export const decide = (confidence: number, mode: Mode, thresholds: Thresholds): 
   if (confidence < thresholds.draft) {
     return null
   }
-  if (mode === "review") {
+  if (mode === "review" || mode === "scoresheet") {
     return "draft"
   }
   return confidence >= thresholds.autoSave ? "auto" : "discarded"

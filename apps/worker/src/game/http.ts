@@ -89,9 +89,27 @@ const eventsHandlers = (sql: SqlStorage) =>
     handlers.handle("listEvents", () => Effect.map(existingGame(sql), () => mergedEventsOf(sql))),
   )
 
+const seasonsHandlers = HttpApiBuilder.group(Api, "seasons", (handlers) =>
+  handlers
+    .handleRaw("listSeasonGames", () => Effect.sync(notFoundResponse))
+    .handleRaw("importGame", () => Effect.sync(notFoundResponse)),
+)
+
+const scoresheetHandlers = HttpApiBuilder.group(Api, "scoresheet", (handlers) =>
+  handlers
+    .handleRaw("getScoresheet", () => Effect.sync(notFoundResponse))
+    .handleRaw("refreshScoresheet", () => Effect.sync(notFoundResponse)),
+)
+
 export const gameApi = (ctx: DurableObjectState, actions: GameActions): GameApi => {
   const sql = ctx.storage.sql
-  const groups = Layer.mergeAll(gamesHandlers(sql, actions), clipsHandlers(sql), eventsHandlers(sql))
+  const groups = Layer.mergeAll(
+    gamesHandlers(sql, actions),
+    clipsHandlers(sql),
+    eventsHandlers(sql),
+    seasonsHandlers,
+    scoresheetHandlers,
+  )
   return HttpRouter.toWebHandler(
     Layer.mergeAll(
       HttpApiBuilder.layer(Api).pipe(Layer.provide(groups.pipe(Layer.provide([authorization, invalidInputs])))),

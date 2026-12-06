@@ -60,4 +60,5 @@ export const gameAt = (id: string, createdAt: number): Game => ({
   durationMs: null,
   createdAt,
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
+  gamesheet: null,
 })

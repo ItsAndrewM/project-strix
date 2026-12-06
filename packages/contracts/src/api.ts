@@ -4,6 +4,7 @@ import { Clip } from "./clip.ts"
 import { InvalidInput, NotFound, Unauthorized } from "./errors.ts"
 import { GameEvent } from "./event.ts"
 import { Crop, Game, NewGame } from "./game.ts"
+import { NewImport, PlacedScoresheet, SeasonGamesPage } from "./scoresheet.ts"
 
 export class CurrentUser extends Context.Service<CurrentUser, { readonly email: string }>()("strix/CurrentUser") {}
 
@@ -55,10 +56,38 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   }),
 ) {}
 
+export class SeasonsGroup extends HttpApiGroup.make("seasons")
+  .add(
+    HttpApiEndpoint.get("listSeasonGames", "/seasons/:seasonId/games", {
+      params: { seasonId: Schema.String },
+      query: { offset: Schema.optional(Schema.FiniteFromString.check(Schema.isInt())) },
+      success: SeasonGamesPage,
+    }),
+  )
+  .add(HttpApiEndpoint.post("importGame", "/imports", { payload: NewImport, success: Game, error: NotFound })) {}
+
+export class ScoresheetGroup extends HttpApiGroup.make("scoresheet")
+  .add(
+    HttpApiEndpoint.get("getScoresheet", "/games/:id/scoresheet", {
+      params: byId,
+      success: PlacedScoresheet,
+      error: NotFound,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("refreshScoresheet", "/games/:id/scoresheet/refresh", {
+      params: byId,
+      success: PlacedScoresheet,
+      error: NotFound,
+    }),
+  ) {}
+
 export class Api extends HttpApi.make("strix")
   .add(GamesGroup)
   .add(ClipsGroup)
   .add(EventsGroup)
+  .add(SeasonsGroup)
+  .add(ScoresheetGroup)
   .prefix("/api")
   .middleware(InvalidInputs)
   .middleware(Authorization)

@@ -1,9 +1,9 @@
-import type { Level, Mode, NewGame } from "@strix/contracts"
+import type { Level, ManualMode, NewGame } from "@strix/contracts"
 import { type FormEvent, useState } from "react"
 import { buildNewGame, type FieldErrors } from "./new-game.ts"
 
 export const useCreateGameForm = (onSubmit: (game: NewGame, url: string) => void) => {
-  const [mode, setMode] = useState<Mode>("review")
+  const [mode, setMode] = useState<ManualMode>("review")
   const [level, setLevel] = useState<Level>("junior-pro")
   const [errors, setErrors] = useState<FieldErrors>({})
 

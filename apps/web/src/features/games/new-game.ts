@@ -1,7 +1,7 @@
 import {
   DEFAULT_THRESHOLDS,
   type Level,
-  type Mode,
+  type ManualMode,
   type NewGame,
   type Side,
   type Team,
@@ -48,7 +48,7 @@ const team = (form: FormData, side: Side, errors: FieldErrors): Team => {
   return { name, jersey, roster: roster ?? [] }
 }
 
-export const buildNewGame = (form: FormData, mode: Mode, level: Level): Built => {
+export const buildNewGame = (form: FormData, mode: ManualMode, level: Level): Built => {
   const errors: FieldErrors = {}
   const name = read(form, "name")
   if (name === "") errors.name = REQUIRED

@@ -1,4 +1,14 @@
-export { Api, Authorization, ClipsGroup, CurrentUser, EventsGroup, GamesGroup, InvalidInputs } from "./api.ts"
+export {
+  Api,
+  Authorization,
+  ClipsGroup,
+  CurrentUser,
+  EventsGroup,
+  GamesGroup,
+  InvalidInputs,
+  ScoresheetGroup,
+  SeasonsGroup,
+} from "./api.ts"
 export { ClefAnswer, ClefQuestion, ClefRequest, ClefResponse, ClefVideo } from "./clef.ts"
 export { Clip, GameState, Rendition } from "./clip.ts"
 export {
@@ -27,9 +37,11 @@ export {
   DEFAULT_THRESHOLDS,
   Game,
   GameCounts,
+  GamesheetLink,
   GameStatus,
   JerseyNumber,
   Level,
+  ManualMode,
   Mode,
   NewGame,
   Side,
@@ -39,4 +51,17 @@ export {
   Timing,
   TIMING_PRESETS,
 } from "./game.ts"
+export {
+  Clock,
+  NewImport,
+  PlacedScoresheet,
+  Placement,
+  Scoresheet,
+  SeasonGame,
+  SeasonGamesPage,
+  SheetGoal,
+  SheetPenalty,
+  SheetPlayer,
+  SheetTeam,
+} from "./scoresheet.ts"
 export { Changed, ChangedMessage, HEARTBEAT, socketPath } from "./socket.ts"

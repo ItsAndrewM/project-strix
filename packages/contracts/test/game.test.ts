@@ -1,6 +1,6 @@
 import { Exit, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { Crop, DEFAULT_THRESHOLDS, NewGame, TIMING_PRESETS } from "../src/index.ts"
+import { Crop, DEFAULT_THRESHOLDS, Game, NewGame, TIMING_PRESETS } from "../src/index.ts"
 
 const codec = Schema.toCodecJson(NewGame)
 const decode = Schema.decodeUnknownExit(codec)
@@ -37,6 +37,36 @@ describe("NewGame", () => {
   it("rejects a threshold above 100", () => {
     const withThresholds = { ...newGame([7]), thresholds: { ...DEFAULT_THRESHOLDS, scorer: 101 } }
     expect(Exit.isFailure(decode(withThresholds))).toBe(true)
+  })
+})
+
+describe("Game", () => {
+  const stored = {
+    id: "g1",
+    name: "Hawks at Eagles",
+    home: team([7]),
+    away: team([1]),
+    mode: "review",
+    level: "youth-stop",
+    thresholds: DEFAULT_THRESHOLDS,
+    timing: TIMING_PRESETS["youth-stop"],
+    status: "created",
+    failure: null,
+    crop: null,
+    source: null,
+    durationMs: null,
+    createdAt: 1,
+    counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
+  }
+  const gameCodec = Schema.toCodecJson(Game)
+
+  it("decodes a game stored before the GameSheet link existed", () => {
+    const decoded = Schema.decodeUnknownSync(gameCodec)(stored)
+    expect(decoded.gamesheet).toBeNull()
+
+    const gamesheet = { gameId: 5001, seasonId: 1001, surfaceId: "771" }
+    const encoded = Schema.encodeSync(gameCodec)({ ...decoded, gamesheet })
+    expect(Schema.decodeUnknownSync(gameCodec)(encoded).gamesheet).toEqual(gamesheet)
   })
 })
 

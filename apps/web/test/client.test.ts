@@ -21,6 +21,7 @@ const GAME: Game = {
   durationMs: null,
   createdAt: Date.UTC(2026, 9, 21),
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
+  gamesheet: null,
 }
 
 const json = (status: number, body: string) =>
