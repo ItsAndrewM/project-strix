@@ -13,16 +13,18 @@ const route = getRouteApi("/games/$gameId")
 
 const ALL: ReadonlyArray<Changed> = ["game", "clips", "events"]
 
-const KEYS = { game: gamesKeys.one, clips: gamesKeys.clips, events: gamesKeys.events } satisfies Record<
-  Changed,
-  (id: string) => ReadonlyArray<string>
->
+const KEYS = {
+  game: (id) => [gamesKeys.one(id)],
+  clips: (id) => [gamesKeys.clips(id)],
+  events: (id) => [gamesKeys.events(id), gamesKeys.scoresheet(id)],
+} satisfies Record<Changed, (id: string) => ReadonlyArray<ReadonlyArray<string>>>
 
 const useLiveGame = (gameId: string) => {
   const queryClient = useQueryClient()
   useEffect(() => {
     const refetch = (changed: ReadonlyArray<Changed>) => {
-      for (const kind of changed) void queryClient.invalidateQueries({ queryKey: KEYS[kind](gameId), exact: true })
+      for (const kind of changed)
+        for (const queryKey of KEYS[kind](gameId)) void queryClient.invalidateQueries({ queryKey, exact: true })
     }
     const live = startLive({
       open: () => new WebSocket(socketUrl(window.location, gameId)),

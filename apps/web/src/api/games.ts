@@ -10,6 +10,7 @@ export const gamesKeys = {
   one: (id: string) => ["games", "one", id] as const,
   clips: (id: string) => ["games", "one", id, "clips"] as const,
   events: (id: string) => ["games", "one", id, "events"] as const,
+  scoresheet: (id: string) => ["games", "one", id, "scoresheet"] as const,
 }
 
 export const useGames = () => {
@@ -62,5 +63,22 @@ export const useStartGame = (id: string) => {
     mutationFn: (crop: Crop | null) =>
       api.request((client) => client.games.startGame({ params: { id }, payload: { crop } })),
     onSuccess: cacheGame,
+  })
+}
+
+export const useScoresheet = (id: string) => {
+  const { api } = useApp()
+  return useQuery({
+    queryKey: gamesKeys.scoresheet(id),
+    queryFn: () => api.request((client) => client.scoresheet.getScoresheet({ params: { id } })),
+  })
+}
+
+export const useRefreshScoresheet = (id: string) => {
+  const { api } = useApp()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.request((client) => client.scoresheet.refreshScoresheet({ params: { id } })),
+    onSuccess: (placed) => queryClient.setQueryData(gamesKeys.scoresheet(id), placed),
   })
 }

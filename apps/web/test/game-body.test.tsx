@@ -7,6 +7,7 @@ import { connectApi } from "../src/api/client.ts"
 import { gamesKeys } from "../src/api/games.ts"
 import { AppContext } from "../src/app-context.ts"
 import { GameBody } from "../src/features/game/game-body.tsx"
+import { clip, placedScoresheet } from "./fixtures.ts"
 
 const BASE = "https://strix.example.test"
 const VIDEO = "https://video.example.test/game.mp4"
@@ -109,5 +110,22 @@ describe("GameBody", () => {
   it("shows no failure notice for a game that sliced cleanly", () => {
     renderBody({ ...failedGame, status: "ready", failure: null }, () => Response.json([]))
     expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("an imported game lists its scoresheet and jumps to a placed event", async () => {
+    const imported: Game = { ...failedGame, mode: "scoresheet", status: "ready", failure: null }
+    const clips = [0, 1, 2, 3, 4].map((index) => clip(index, "live"))
+    const { user } = renderBody(imported, ({ url }) =>
+      url.endsWith("/scoresheet") ? Response.json(placedScoresheet) : Response.json(clips),
+    )
+
+    const goal = await screen.findByRole("button", { name: /P1 11:55.*Goal.*#9 Sam Reyes.*±30s/ })
+    expect(screen.getByText("Not placed").closest("button")).toBeNull()
+    expect(screen.queryByRole("region", { name: "Events" })).toBeNull()
+
+    await user.click(goal)
+    await vi.waitFor(() =>
+      expect(document.querySelector("video")?.getAttribute("src")).toMatch(/\/clips\/4\/view\.mp4$/),
+    )
   })
 })

@@ -1,4 +1,4 @@
-import type { Clip, GameEvent } from "@strix/contracts"
+import type { Clip, GameEvent, PlacedScoresheet } from "@strix/contracts"
 
 export const CLIP_MS = 25_000
 
@@ -33,3 +33,33 @@ export const event = (
   attrs: { scorer: null, scorerConfidence: null, assists: [] },
   createdAt: 0,
 })
+
+export const placedScoresheet: PlacedScoresheet = {
+  scoresheet: {
+    gamesheetGameId: 5001,
+    seasonId: 1001,
+    fetchedAt: 0,
+    scheduledStart: "2026-12-06T18:00:00",
+    periodMinutes: [20, 20, 20],
+    home: { id: 1, title: "Ridge Owls", players: [{ id: 6004, number: 4, name: "Dana Okafor" }] },
+    away: { id: 2, title: "Harbour Seals", players: [{ id: 7009, number: 9, name: "Sam Reyes" }] },
+    goals: [
+      {
+        key: "g1",
+        team: "away",
+        period: 1,
+        clock: "11:55",
+        scorerId: 7009,
+        assistIds: [],
+        powerPlay: false,
+        shortHanded: false,
+        emptyNet: false,
+      },
+    ],
+    penalties: [{ key: "p1", team: "home", period: 1, clock: "08:00", playerId: 6004, label: "Tripping", minutes: 2 }],
+  },
+  placements: {
+    g1: { placed: "anchor", videoMs: 100_000, precisionMs: 30_000, clipIndex: 4 },
+    p1: { placed: "none", videoMs: null, precisionMs: null, clipIndex: null },
+  },
+}
