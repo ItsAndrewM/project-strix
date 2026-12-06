@@ -4,7 +4,8 @@
     "game": {
       "id": 5003,
       "seasonId": 1001,
-      "scheduledStartTime": "2026-11-16T18:00:00",
+      "scheduledStartTime": null,
+      "startTime": "2026-11-16T18:00:00",
       "periods": { "1": 20, "2": 20, "3": 20, "ot_1": 5 },
       "broadcasters": { "livebarn": { "surfaceId": "880" } }
     },
@@ -58,9 +59,15 @@
           {
             "penalized": { "id": null, "type": "players" },
             "penalty": { "period": "2", "clockTime": "10:00", "label": "Hooking", "length": "2" }
-          }
+          },
+          { "penalized": { "id": 6004, "type": "players" }, "penalty": null }
         ],
-        "visitor": []
+        "visitor": [
+          {
+            "penalized": { "id": 7009, "type": "players" },
+            "penalty": { "period": "2", "clockTime": "05:00", "length": null }
+          }
+        ]
       }
     }
   }

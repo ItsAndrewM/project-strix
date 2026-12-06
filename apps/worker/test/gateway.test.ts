@@ -41,7 +41,7 @@ describe("the data gateway client", () => {
     ])
   })
 
-  it("keeps overtime, drops shootout rows and tolerates missing players", async () => {
+  it("keeps overtime, drops shootout rows and tolerates missing or null fields", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(odd))
     const result = await gateway.gameDetail(5003)
     const goals = result?.scoresheet.goals ?? []
@@ -50,13 +50,19 @@ describe("the data gateway client", () => {
       ["g2", "away", 4, 7009],
     ])
     expect(goals.some((goal) => goal.clock === "04:44")).toBe(false)
-    expect(result?.scoresheet.penalties[0]?.playerId).toBeNull()
+    expect(result?.scoresheet.penalties).toEqual([
+      { key: "p1", team: "home", period: 2, clock: "10:00", playerId: null, label: "Hooking", minutes: 2 },
+      { key: "p2", team: "away", period: 2, clock: "05:00", playerId: 7009, label: null, minutes: null },
+    ])
+    expect(result?.scoresheet.scheduledStart).toBe("2026-11-16T18:00:00")
     expect(result?.scoresheet.periodMinutes).toEqual([20, 20, 20, 5])
     expect(result?.surfaceId).toBe("880")
   })
 
   it("answers undefined for a game the gateway does not have", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 404 }))
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 404 }))
+    expect(await gateway.gameDetail(5999)).toBeUndefined()
+    fetchSpy.mockResolvedValue(Response.json({ status: "error", data: null }))
     expect(await gateway.gameDetail(5999)).toBeUndefined()
   })
 })

@@ -18,7 +18,8 @@ const Detail = ({ entry, team }: Pick<ScoresheetRowProps, "entry" | "team">) => 
     const { playerId, label, minutes } = entry.penalty
     return (
       <span className="text-xs text-muted-foreground">
-        {playerLabel(team, playerId)} · {label} · {minutes} min
+        {playerLabel(team, playerId)} · {label ?? "Penalty"}
+        {minutes === null ? null : ` · ${minutes} min`}
       </span>
     )
   }

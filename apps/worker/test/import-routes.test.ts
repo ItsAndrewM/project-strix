@@ -48,6 +48,8 @@ describe("GET /api/seasons/:id/games", () => {
     const first = page.games.find((game) => game.gamesheetGameId === 5001)
     const second = page.games.find((game) => game.gamesheetGameId === 5002)
     expect(first).toMatchObject({
+      homeScore: 0,
+      awayScore: 1,
       surfaceId: "771",
       livebarnUrl: "https://livebarn.com/en/video/771/2026-11-14/19:30",
       strixGameId: imported.id,

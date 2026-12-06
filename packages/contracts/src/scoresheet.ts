@@ -37,8 +37,8 @@ export const SheetPenalty = Schema.Struct({
   period: Schema.Int,
   clock: Clock,
   playerId: Schema.NullOr(Schema.Int),
-  label: Schema.String,
-  minutes: Schema.Int,
+  label: Schema.NullOr(Schema.String),
+  minutes: Schema.NullOr(Schema.Int),
 })
 export type SheetPenalty = typeof SheetPenalty.Type
 
@@ -46,7 +46,7 @@ export const Scoresheet = Schema.Struct({
   gamesheetGameId: Schema.Int,
   seasonId: Schema.Int,
   fetchedAt: Schema.Int,
-  scheduledStart: Schema.String,
+  scheduledStart: Schema.NullOr(Schema.String),
   periodMinutes: Schema.Array(Schema.Int),
   home: SheetTeam,
   away: SheetTeam,
@@ -71,7 +71,7 @@ export type PlacedScoresheet = typeof PlacedScoresheet.Type
 
 export const SeasonGame = Schema.Struct({
   gamesheetGameId: Schema.Int,
-  scheduledStart: Schema.String,
+  scheduledStart: Schema.NullOr(Schema.String),
   home: Schema.String,
   away: Schema.String,
   homeScore: Schema.NullOr(Schema.Int),

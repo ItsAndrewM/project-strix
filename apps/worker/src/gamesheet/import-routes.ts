@@ -46,7 +46,8 @@ export const seasonGames = async (request: Request, env: Env, seasonId: number):
     return {
       ...row,
       surfaceId,
-      livebarnUrl: surfaceId === null ? null : livebarnLink(surfaceId, row.scheduledStart),
+      livebarnUrl:
+        surfaceId === null || row.scheduledStart === null ? null : livebarnLink(surfaceId, row.scheduledStart),
       strixGameId: existing.get(row.gamesheetGameId)?.id ?? null,
     }
   })
@@ -67,9 +68,14 @@ const timingOf = (level: NewImport["level"], scoresheet: Scoresheet): Timing => 
   return minutes !== undefined && minutes >= 1 && minutes <= 60 ? { ...preset, periodMinutes: minutes } : preset
 }
 
+const gameNameOf = ({ away, home, scheduledStart }: Scoresheet): string => {
+  const matchup = `${away.title} at ${home.title}`
+  return scheduledStart === null ? matchup : `${matchup}, ${scheduledStart.slice(0, "YYYY-MM-DD".length)}`
+}
+
 const importedGame = (newImport: NewImport, scoresheet: Scoresheet, surfaceId: string | null): Game => ({
   id: crypto.randomUUID(),
-  name: `${scoresheet.away.title} at ${scoresheet.home.title}, ${scoresheet.scheduledStart.slice(0, 10)}`,
+  name: gameNameOf(scoresheet),
   home: teamOf(scoresheet.home, newImport.homeJersey),
   away: teamOf(scoresheet.away, newImport.awayJersey),
   mode: "scoresheet",

@@ -1,8 +1,9 @@
 /**
  * The GameSheet Data Gateway client. `gatewayOver` turns any transport (a function from a gateway path to a status
  * and JSON body) into a `Gateway`, so the fixture gateway runs its committed raw JSON through the same decoders and
- * mapping as the real one; only the HTTP fetch differs. A 404 on a game detail is `undefined`; every other failure
- * throws.
+ * mapping as the real one; only the HTTP fetch differs. A 404 on a game detail, or the gateway's error envelope
+ * (`data: null`), is `undefined`; every other failure throws. The schemas accept every field the real gateway is known
+ * to omit or null, and the mapping turns those into explicit nulls rather than guesses.
  */
 import {
   Clock,
@@ -19,7 +20,7 @@ import { fixtureTransport } from "./fixture-gateway.ts"
 
 export interface SeasonGameRow {
   readonly gamesheetGameId: number
-  readonly scheduledStart: string
+  readonly scheduledStart: string | null
   readonly home: string
   readonly away: string
   readonly homeScore: number | null
@@ -48,14 +49,18 @@ export type GatewayTransport = (path: string) => Promise<GatewayResponse>
 
 export const SEASON_PAGE = 50
 
-const Scoreboard = Schema.optional(Schema.Array(Schema.Struct({ final: Schema.NullOr(Schema.Int) })))
+const Start = {
+  scheduledStartTime: Schema.NullOr(Schema.String),
+  startTime: Schema.optional(Schema.NullOr(Schema.String)),
+}
+const Scoreboard = Schema.optional(Schema.Array(Schema.Record(Schema.String, Schema.NullOr(Schema.Int))))
 const SeasonSide = Schema.Struct({ title: Schema.String, scoreboard: Scoreboard })
 const SeasonGames = Schema.Struct({
   data: Schema.Array(
     Schema.Struct({
       game: Schema.Struct({
         id: Schema.Int,
-        scheduledStartTime: Schema.String,
+        ...Start,
         home: SeasonSide,
         visitor: SeasonSide,
       }),
@@ -75,51 +80,65 @@ const BoxGoal = Schema.Struct({
   period: Schema.String,
   clockTime: Schema.String,
   scorer: Schema.NullOr(Schema.Int),
-  assist1: Schema.NullOr(Schema.Int),
-  assist2: Schema.NullOr(Schema.Int),
-  ppg: Schema.NullOr(Schema.Boolean),
-  shg: Schema.NullOr(Schema.Boolean),
-  en: Schema.NullOr(Schema.Boolean),
+  assist1: Schema.optional(Schema.NullOr(Schema.Int)),
+  assist2: Schema.optional(Schema.NullOr(Schema.Int)),
+  ppg: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  shg: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  en: Schema.optional(Schema.NullOr(Schema.Boolean)),
 })
 const BoxPenalty = Schema.Struct({
-  penalized: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
-  penalty: Schema.Struct({
-    period: Schema.String,
-    clockTime: Schema.String,
-    label: Schema.String,
-    length: Schema.String,
-  }),
+  penalized: Schema.optional(
+    Schema.NullOr(Schema.Struct({ id: Schema.optional(Schema.NullOr(Schema.Union([Schema.Int, Schema.String]))) })),
+  ),
+  penalty: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        period: Schema.String,
+        clockTime: Schema.String,
+        label: Schema.optional(Schema.NullOr(Schema.String)),
+        length: Schema.optional(Schema.NullOr(Schema.String)),
+      }),
+    ),
+  ),
 })
 const bothSides = <S extends Schema.Constraint>(row: S) =>
   Schema.Struct({ home: Schema.Array(row), visitor: Schema.Array(row) })
 
-const GameDetailBody = Schema.Struct({
-  data: Schema.Struct({
-    game: Schema.Struct({
-      id: Schema.Int,
-      seasonId: Schema.Int,
-      scheduledStartTime: Schema.String,
-      periods: Schema.Record(Schema.String, Schema.Int),
-      broadcasters: Schema.NullOr(
-        Schema.Struct({ livebarn: Schema.optional(Schema.Struct({ surfaceId: Schema.NullOr(Schema.String) })) }),
+const GameDetailData = Schema.Struct({
+  game: Schema.Struct({
+    id: Schema.Int,
+    seasonId: Schema.Int,
+    ...Start,
+    periods: Schema.NullOr(Schema.Record(Schema.String, Schema.Int)),
+    broadcasters: Schema.optional(
+      Schema.NullOr(
+        Schema.Struct({
+          livebarn: Schema.optional(
+            Schema.NullOr(Schema.Struct({ surfaceId: Schema.optional(Schema.NullOr(Schema.String)) })),
+          ),
+        }),
       ),
-    }),
-    teams: Schema.Struct({ home: Team, visitor: Team }),
-    lineups: Schema.Struct({ home: Lineup, visitor: Lineup }),
-    boxScore: Schema.Struct({
-      goals: bothSides(BoxGoal),
-      penalties: bothSides(BoxPenalty),
-    }),
+    ),
+  }),
+  teams: Schema.Struct({ home: Team, visitor: Team }),
+  lineups: Schema.Struct({ home: Lineup, visitor: Lineup }),
+  boxScore: Schema.Struct({
+    goals: bothSides(BoxGoal),
+    penalties: bothSides(BoxPenalty),
   }),
 })
+const GameDetailBody = Schema.Struct({ data: Schema.NullOr(GameDetailData) })
 
 type LineupRow = typeof LineupPlayer.Type
 type BoxGoalRow = typeof BoxGoal.Type
 type BoxPenaltyRow = typeof BoxPenalty.Type
 type SeasonSideRow = typeof SeasonSide.Type
+type TimedPenalty = BoxPenaltyRow & { readonly penalty: NonNullable<BoxPenaltyRow["penalty"]> }
 
 const isClock = Schema.is(Clock)
 const JERSEY = /^\d{1,2}$/
+const DIGITS = /^\d+$/
+const SURFACE_ID = /^[1-9]\d*$/
 
 const periodOf = (raw: string): number | null => {
   if (/^[1-3]$/.test(raw)) return Number.parseInt(raw, 10)
@@ -178,34 +197,45 @@ const goalsOf = (home: ReadonlyArray<BoxGoalRow>, visitor: ReadonlyArray<BoxGoal
     period,
     clock,
     scorerId: row.scorer,
-    assistIds: [row.assist1, row.assist2].filter((id) => id !== null),
+    assistIds: [row.assist1, row.assist2].filter((id) => id !== null && id !== undefined),
     powerPlay: row.ppg === true,
     shortHanded: row.shg === true,
     emptyNet: row.en === true,
   }))
 
-const playerIdOf = (raw: string | null): number | null => {
-  if (raw === null) return null
-  const id = Number.parseInt(raw, 10)
-  return Number.isNaN(id) ? null : id
+const wholeNumberOf = (raw: string | null | undefined): number | null => {
+  const trimmed = raw?.trim() ?? ""
+  return DIGITS.test(trimmed) ? Number.parseInt(trimmed, 10) : null
 }
+
+const playerIdOf = (raw: number | string | null | undefined): number | null =>
+  raw === null || raw === undefined ? null : wholeNumberOf(String(raw))
+
+const labelOf = (raw: string | null | undefined): string | null => {
+  const trimmed = raw?.trim() ?? ""
+  return trimmed === "" ? null : trimmed
+}
+
+const hasPenalty = (row: BoxPenaltyRow): row is TimedPenalty => row.penalty !== null && row.penalty !== undefined
 
 const penaltiesOf = (
   home: ReadonlyArray<BoxPenaltyRow>,
   visitor: ReadonlyArray<BoxPenaltyRow>,
 ): ReadonlyArray<SheetPenalty> =>
-  inGameOrder(home, visitor, (row) => row.penalty).map(({ side, period, clock, row }, index) => ({
-    key: `p${index + 1}`,
-    team: side,
-    period,
-    clock,
-    playerId: playerIdOf(row.penalized.id),
-    label: row.penalty.label,
-    minutes: Number.parseInt(row.penalty.length, 10) || 0,
-  }))
+  inGameOrder(home.filter(hasPenalty), visitor.filter(hasPenalty), (row) => row.penalty).map(
+    ({ side, period, clock, row }, index) => ({
+      key: `p${index + 1}`,
+      team: side,
+      period,
+      clock,
+      playerId: playerIdOf(row.penalized?.id),
+      label: labelOf(row.penalty.label),
+      minutes: wholeNumberOf(row.penalty.length),
+    }),
+  )
 
-const periodMinutesOf = (periods: Readonly<Record<string, number>>): ReadonlyArray<number> =>
-  Object.entries(periods)
+const periodMinutesOf = (periods: Readonly<Record<string, number>> | null): ReadonlyArray<number> =>
+  Object.entries(periods ?? {})
     .flatMap(([key, minutes]) => {
       const period = periodOf(key)
       return period === null ? [] : [{ period, minutes }]
@@ -213,23 +243,34 @@ const periodMinutesOf = (periods: Readonly<Record<string, number>>): ReadonlyArr
     .sort((a, b) => a.period - b.period)
     .map(({ minutes }) => minutes)
 
-const scoreOf = (side: SeasonSideRow): number | null => side.scoreboard?.[0]?.final ?? null
+const scoreOf = (side: SeasonSideRow): number | null =>
+  side.scoreboard?.find((entry) => Object.hasOwn(entry, "final"))?.["final"] ?? null
 
-const detailOf = (body: typeof GameDetailBody.Type, fetchedAt: number): GameDetail => {
-  const { game, teams, lineups, boxScore } = body.data
+const startOf = (game: {
+  readonly scheduledStartTime: string | null
+  readonly startTime?: string | null | undefined
+}): string | null => game.scheduledStartTime ?? game.startTime ?? null
+
+const surfaceIdOf = (raw: string | null | undefined): string | null => {
+  const trimmed = raw?.trim() ?? ""
+  return SURFACE_ID.test(trimmed) ? trimmed : null
+}
+
+const detailOf = (data: typeof GameDetailData.Type, fetchedAt: number): GameDetail => {
+  const { game, teams, lineups, boxScore } = data
   return {
     scoresheet: {
       gamesheetGameId: game.id,
       seasonId: game.seasonId,
       fetchedAt,
-      scheduledStart: game.scheduledStartTime,
+      scheduledStart: startOf(game),
       periodMinutes: periodMinutesOf(game.periods),
       home: teamOf(teams.home, lineups.home),
       away: teamOf(teams.visitor, lineups.visitor),
       goals: goalsOf(boxScore.goals.home, boxScore.goals.visitor),
       penalties: penaltiesOf(boxScore.penalties.home, boxScore.penalties.visitor),
     },
-    surfaceId: game.broadcasters?.livebarn?.surfaceId ?? null,
+    surfaceId: surfaceIdOf(game.broadcasters?.livebarn?.surfaceId),
   }
 }
 
@@ -247,7 +288,7 @@ export const gatewayOver = (transport: GatewayTransport): Gateway => ({
     return {
       games: data.map(({ game }) => ({
         gamesheetGameId: game.id,
-        scheduledStart: game.scheduledStartTime,
+        scheduledStart: startOf(game),
         home: game.home.title,
         away: game.visitor.title,
         homeScore: scoreOf(game.home),
@@ -260,7 +301,8 @@ export const gatewayOver = (transport: GatewayTransport): Gateway => ({
     const path = `/games/${gameId}/game-detail/v4`
     const response = await transport(path)
     if (response.status === 404) return undefined
-    return detailOf(decoded(response, path, GameDetailBody), Date.now())
+    const { data } = decoded(response, path, GameDetailBody)
+    return data === null ? undefined : detailOf(data, Date.now())
   },
 })
 
