@@ -2,7 +2,12 @@ import type { Refusal } from "./access.ts"
 
 export type Refused = Refusal | "service-token" | "not-json" | "no-forwarded-email" | "foreign-origin"
 
-export type Outage = "keys-unavailable" | "index-unavailable" | "game-unavailable" | "gateway-unavailable"
+export type Outage =
+  | "keys-unavailable"
+  | "index-unavailable"
+  | "game-unavailable"
+  | "gateway-unavailable"
+  | "surfaces-unavailable"
 
 export interface DefectContext {
   readonly route: string
