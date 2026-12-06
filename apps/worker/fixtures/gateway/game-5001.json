@@ -34,7 +34,7 @@
         "visitor": [
           {
             "period": "1",
-            "clockTime": "11:55",
+            "clockTime": "19:50",
             "scorer": 7009,
             "assist1": 7014,
             "assist2": null,
@@ -48,7 +48,7 @@
         "home": [
           {
             "penalized": { "id": "6004", "type": "players" },
-            "penalty": { "period": "1", "clockTime": "08:00", "label": "Tripping", "length": "2" }
+            "penalty": { "period": "1", "clockTime": "19:20", "label": "Tripping", "length": "2" }
           }
         ],
         "visitor": []

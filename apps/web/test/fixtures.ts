@@ -48,7 +48,7 @@ export const placedScoresheet: PlacedScoresheet = {
         key: "g1",
         team: "away",
         period: 1,
-        clock: "11:55",
+        clock: "19:50",
         scorerId: 7009,
         assistIds: [],
         powerPlay: false,
@@ -56,7 +56,7 @@ export const placedScoresheet: PlacedScoresheet = {
         emptyNet: false,
       },
     ],
-    penalties: [{ key: "p1", team: "home", period: 1, clock: "08:00", playerId: 6004, label: "Tripping", minutes: 2 }],
+    penalties: [{ key: "p1", team: "home", period: 1, clock: "19:20", playerId: 6004, label: "Tripping", minutes: 2 }],
   },
   placements: {
     g1: { placed: "anchor", videoMs: 100_000, precisionMs: 30_000, clipIndex: 4 },

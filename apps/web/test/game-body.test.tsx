@@ -119,7 +119,7 @@ describe("GameBody", () => {
       url.endsWith("/scoresheet") ? Response.json(placedScoresheet) : Response.json(clips),
     )
 
-    const goal = await screen.findByRole("button", { name: /P1 11:55.*Goal.*#9 Sam Reyes.*±30s/ })
+    const goal = await screen.findByRole("button", { name: /P1 19:50.*Goal.*#9 Sam Reyes.*±30s/ })
     expect(screen.getByText("Not placed").closest("button")).toBeNull()
     expect(screen.queryByRole("region", { name: "Events" })).toBeNull()
 
@@ -136,7 +136,7 @@ describe("GameBody", () => {
       url.endsWith("/scoresheet") ? Response.json(placedScoresheet) : Response.json(clips),
     )
 
-    await user.click(await screen.findByRole("button", { name: /P1 11:55.*Goal/ }))
+    await user.click(await screen.findByRole("button", { name: /P1 19:50.*Goal/ }))
     await user.keyboard("k")
 
     expect(document.querySelector("video")?.getAttribute("src")).toMatch(/\/clips\/4\/view\.mp4$/)

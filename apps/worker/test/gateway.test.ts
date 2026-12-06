@@ -28,7 +28,7 @@ describe("the data gateway client", () => {
         key: "g1",
         team: "away",
         period: 1,
-        clock: "11:55",
+        clock: "19:50",
         scorerId: 7009,
         assistIds: [7014],
         powerPlay: false,
@@ -37,7 +37,7 @@ describe("the data gateway client", () => {
       },
     ])
     expect(result?.scoresheet.penalties).toEqual([
-      { key: "p1", team: "home", period: 1, clock: "08:00", playerId: 6004, label: "Tripping", minutes: 2 },
+      { key: "p1", team: "home", period: 1, clock: "19:20", playerId: 6004, label: "Tripping", minutes: 2 },
     ])
   })
 
