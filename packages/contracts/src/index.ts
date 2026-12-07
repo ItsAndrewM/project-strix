@@ -6,6 +6,7 @@ export {
   EventsGroup,
   GamesGroup,
   InvalidInputs,
+  QuestionsGroup,
   ScoresheetGroup,
   SeasonsGroup,
 } from "./api.ts"
@@ -64,4 +65,5 @@ export {
   SheetPlayer,
   SheetTeam,
 } from "./scoresheet.ts"
+export { Answer, AnswerRow, AskedQuestion, Plan, PlanEvent, PlanOptions, Strength } from "./question.ts"
 export { Changed, ChangedMessage, HEARTBEAT, socketPath } from "./socket.ts"

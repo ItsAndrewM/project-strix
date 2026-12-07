@@ -101,6 +101,13 @@ const seasonsHandlers = HttpApiBuilder.group(Api, "seasons", (handlers) =>
     .handleRaw("importGame", () => Effect.sync(notFoundResponse)),
 )
 
+const questionsHandlers = HttpApiBuilder.group(Api, "questions", (handlers) =>
+  handlers
+    .handleRaw("ask", () => Effect.sync(notFoundResponse))
+    .handleRaw("answer", () => Effect.sync(notFoundResponse))
+    .handleRaw("recentQuestions", () => Effect.sync(notFoundResponse)),
+)
+
 const scoresheetHandlers = (sql: SqlStorage, actions: GameActions) =>
   HttpApiBuilder.group(Api, "scoresheet", (handlers) =>
     handlers
@@ -129,6 +136,7 @@ export const gameApi = (ctx: DurableObjectState, actions: GameActions): GameApi 
     clipsHandlers(sql),
     eventsHandlers(sql),
     seasonsHandlers,
+    questionsHandlers,
     scoresheetHandlers(sql, actions),
   )
   return HttpRouter.toWebHandler(

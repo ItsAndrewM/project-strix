@@ -4,6 +4,7 @@ import { Clip } from "./clip.ts"
 import { InvalidInput, NotFound, ServiceUnavailable, Unauthorized } from "./errors.ts"
 import { GameEvent } from "./event.ts"
 import { Crop, Game, NewGame } from "./game.ts"
+import { Answer, AskedQuestion, Plan } from "./question.ts"
 import { NewImport, PlacedScoresheet, SeasonGamesPage } from "./scoresheet.ts"
 
 export class CurrentUser extends Context.Service<CurrentUser, { readonly email: string }>()("strix/CurrentUser") {}
@@ -82,12 +83,23 @@ export class ScoresheetGroup extends HttpApiGroup.make("scoresheet")
     }),
   ) {}
 
+export class QuestionsGroup extends HttpApiGroup.make("questions")
+  .add(
+    HttpApiEndpoint.post("ask", "/questions", {
+      payload: Schema.Struct({ text: Schema.NonEmptyString }),
+      success: Answer,
+    }),
+  )
+  .add(HttpApiEndpoint.post("answer", "/answers", { payload: Schema.Struct({ plan: Plan }), success: Answer }))
+  .add(HttpApiEndpoint.get("recentQuestions", "/questions", { success: Schema.Array(AskedQuestion) })) {}
+
 export class Api extends HttpApi.make("strix")
   .add(GamesGroup)
   .add(ClipsGroup)
   .add(EventsGroup)
   .add(SeasonsGroup)
   .add(ScoresheetGroup)
+  .add(QuestionsGroup)
   .prefix("/api")
   .middleware(InvalidInputs)
   .middleware(Authorization)
