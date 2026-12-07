@@ -9,7 +9,7 @@ interface AnswerListProps {
 }
 
 export const AnswerList = ({ answer, busyRow, onPlay }: AnswerListProps) => (
-  <div className="grid gap-3">
+  <div className="grid content-start gap-3">
     <div className="grid gap-0.5">
       <p className="text-lg font-semibold">{countLine(answer.count, answer.plan.event)}</p>
       <p className="text-sm text-muted-foreground">{scopeLine(answer.gamesInScope)}</p>
