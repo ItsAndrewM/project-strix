@@ -36,8 +36,10 @@ const STRENGTH_LABELS = {
 
 const choice = (value: string, label = value): Choice => ({ value, label })
 
-const withCurrent = (choices: ReadonlyArray<Choice>, current: string) =>
-  choices.some(({ value }) => value === current) ? choices : [...choices, choice(current)]
+const withCurrent = (choices: ReadonlyArray<Choice>, current: string, labelOf = (value: string) => value) =>
+  choices.some(({ value }) => value === current) ? choices : [...choices, choice(current, labelOf(current))]
+
+const periodName = (value: string) => (Number(value) >= OVERTIME ? "OT" : value)
 
 const text = (value: string | number | null) => (value === null ? ANY : String(value))
 
@@ -83,7 +85,7 @@ export const chipsFor = (plan: Plan, options: PlanOptions): ReadonlyArray<Chip> 
     key: "period",
     label: "Period",
     value: text(plan.period),
-    choices: withCurrent([choice(ANY, "Any period"), ...periods], text(plan.period)),
+    choices: withCurrent([choice(ANY, "Any period"), ...periods], text(plan.period), periodName),
     apply: (value) => ({ ...plan, period: value === ANY ? null : Number(value) }),
   },
   {

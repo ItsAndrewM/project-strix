@@ -22,33 +22,38 @@ export const useAskPage = () => {
   const answer = useAnswer()
   const player = useRowPlayer()
 
-  const show = (next: Shown) => {
+  const pending = ask.isPending || answer.isPending
+
+  const show = (next: (current: Shown | null) => Shown) => {
     setShown(next)
     player.stop()
   }
 
   const submit = (question: string) => {
     const trimmed = question.trim()
-    if (trimmed === "") return
+    if (trimmed === "" || pending) return
     setFailure(null)
     ask.mutate(trimmed, {
-      onSuccess: (next) => show({ answer: next, unsure: next.unsure }),
+      onSuccess: (next) => show(() => ({ answer: next, unsure: next.unsure })),
       onError: (error) => setFailure({ error, retry: () => submit(question) }),
     })
   }
 
   const edit = (key: ChipKey, plan: Plan) => {
+    if (pending) return
     setFailure(null)
     answer.mutate(plan, {
-      onSuccess: (next) => show({ answer: next, unsure: (shown?.unsure ?? []).filter((chip) => chip !== key) }),
+      onSuccess: (next) =>
+        show((current) => ({ answer: next, unsure: (current?.unsure ?? []).filter((chip) => chip !== key) })),
       onError: (error) => setFailure({ error, retry: () => edit(key, plan) }),
     })
   }
 
   const askAgain = (question: AskedQuestion) => {
+    if (pending) return
     setText(question.text)
     submit(question.text)
   }
 
-  return { text, setText, shown, failure, pending: ask.isPending || answer.isPending, submit, edit, askAgain, player }
+  return { text, setText, shown, failure, pending, submit, edit, askAgain, player }
 }

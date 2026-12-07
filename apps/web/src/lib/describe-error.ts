@@ -10,6 +10,7 @@ const FIELD_LABELS = new Map([
   ["away.jersey", "away jersey"],
   ["away.roster", "away roster"],
   ["url", "video URL"],
+  ["text", "Question"],
 ])
 
 const FIELD_DEPTH = 2

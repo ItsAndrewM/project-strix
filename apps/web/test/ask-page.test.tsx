@@ -1,4 +1,4 @@
-import type { Answer, AnswerRow, Clip } from "@strix/contracts"
+import type { Answer, AnswerRow, AskedQuestion, Clip } from "@strix/contracts"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -17,7 +17,7 @@ const placedRow: AnswerRow = {
   clock: "08:41",
   team: "Harbour Seals",
   text: "#9 Sam Reed (Harbour Seals) scored",
-  videoMs: 100_000,
+  videoMs: 130_000,
   precisionMs: 2_000,
   clipIndex: 4,
   placed: "anchor",
@@ -55,6 +55,14 @@ const answerWith = (rows: ReadonlyArray<AnswerRow>, period: number | null): Answ
   options: { teams: ["Harbour Seals", "Ridge Owls"], numbers: [4, 9], infractions: ["Tripping"] },
 })
 
+const recent: AskedQuestion = {
+  id: "q1",
+  text: "goals by 9",
+  plan: answerWith([], null).plan,
+  by: "coach@example.test",
+  at: 1,
+}
+
 const clip: Clip = {
   index: 4,
   startMs: 100_000,
@@ -74,7 +82,7 @@ const renderAsk = (rows: ReadonlyArray<AnswerRow>) => {
     requests.push({ method: request.method, path: pathname, body })
     if (pathname === "/api/answers") return Response.json(answerWith(rows.slice(0, 1), 3))
     if (pathname === "/api/questions")
-      return request.method === "POST" ? Response.json(answerWith(rows, null)) : Response.json([])
+      return request.method === "POST" ? Response.json(answerWith(rows, null)) : Response.json([recent])
     return Response.json([clip])
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -108,6 +116,7 @@ describe("AskPage", () => {
     expect(screen.getByText("2 goals")).toBeTruthy()
     expect(screen.getByText("3 games in Strix")).toBeTruthy()
     expect(screen.getByText(unplacedRow.text)).toBeTruthy()
+    expect(await screen.findByRole("button", { name: recent.text })).toHaveProperty("disabled", false)
 
     await user.selectOptions(chip("Period"), "3")
     await screen.findByText("1 goal")
@@ -118,6 +127,9 @@ describe("AskPage", () => {
 
     await user.click(screen.getByText(placedRow.text))
     await waitFor(() => expect(document.querySelector("video")?.getAttribute("src")).toMatch(/\/clips\/4\/view\.mp4$/u))
+    const video = document.querySelector("video")
+    video?.dispatchEvent(new Event("loadedmetadata"))
+    expect(video?.currentTime).toBe(18)
   })
 
   it("an unplaced row cannot be played", async () => {

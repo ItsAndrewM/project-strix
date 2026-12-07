@@ -21,12 +21,14 @@ export const AnswerList = ({ answer, busyRow, onPlay }: AnswerListProps) => (
         ))}
       </ul>
     )}
-    <ul className="divide-y rounded-xl border">
-      {answer.rows.map((row, index) => (
-        <li key={`${row.gameId}-${index}`}>
-          <AnswerRowItem row={row} busy={row === busyRow} onPlay={onPlay} />
-        </li>
-      ))}
-    </ul>
+    {answer.rows.length === 0 ? null : (
+      <ul className="divide-y rounded-xl border">
+        {answer.rows.map((row, index) => (
+          <li key={`${row.gameId}-${index}`}>
+            <AnswerRowItem row={row} busy={row === busyRow} onPlay={onPlay} />
+          </li>
+        ))}
+      </ul>
+    )}
   </div>
 )

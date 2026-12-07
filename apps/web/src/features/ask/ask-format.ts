@@ -24,13 +24,13 @@ export const rowHeading = ({ gameName, date, period, clock }: AnswerRow) =>
 
 const isPlacedKind = Schema.is(PlacementSchema.fields.placed)
 
-export const isPlayable = ({ clipIndex, videoMs }: AnswerRow) => clipIndex !== null && videoMs !== null
+const NOT_PLACED: Placement = { videoMs: null, precisionMs: null, clipIndex: null, placed: "none" }
 
-export const rowPlacement = (row: AnswerRow): Placement => ({
-  videoMs: row.videoMs,
-  precisionMs: row.precisionMs,
-  clipIndex: row.clipIndex,
-  placed: isPlayable(row) && isPlacedKind(row.placed) ? row.placed : "none",
-})
+export const rowPlacement = ({ videoMs, precisionMs, clipIndex, placed }: AnswerRow): Placement =>
+  isPlacedKind(placed) && placed !== "none" && videoMs !== null && precisionMs !== null && clipIndex !== null
+    ? { videoMs, precisionMs, clipIndex, placed }
+    : NOT_PLACED
+
+export const isPlayable = (row: AnswerRow) => rowPlacement(row).placed !== "none"
 
 export const startWithinClip = (videoMs: number, clipStartMs: number) => Math.max(0, videoMs - LEAD_MS - clipStartMs)

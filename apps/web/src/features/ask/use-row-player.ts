@@ -13,7 +13,8 @@ export const useRowPlayer = () => {
     clip,
     startAtMs,
     loading: playing !== null && clips.isPending,
-    failed: playing !== null && clips.isError,
+    error: playing === null ? null : clips.error,
+    retry: () => void clips.refetch(),
     play: setPlaying,
     stop: () => setPlaying(null),
   }

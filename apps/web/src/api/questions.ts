@@ -11,7 +11,9 @@ export const useAsk = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (text: string) => api.request((client) => client.questions.ask({ payload: { text } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: questionsKeys.recent() }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: questionsKeys.recent() })
+    },
   })
 }
 

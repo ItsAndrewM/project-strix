@@ -31,7 +31,7 @@ export const AskPage = () => {
           <AnswerList answer={shown.answer} busyRow={player.loading ? player.playing : null} onPlay={player.play} />
         </>
       )}
-      <RecentQuestions onPick={askAgain} />
+      <RecentQuestions disabled={pending} onPick={askAgain} />
     </section>
   )
 }

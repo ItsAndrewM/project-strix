@@ -19,6 +19,7 @@ interface ChipFieldProps {
 
 const ChipField = ({ chip, unsure, disabled, onChange }: ChipFieldProps) => {
   const id = useId()
+  const markId = `${id}-unsure`
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{chip.label}</Label>
@@ -26,6 +27,7 @@ const ChipField = ({ chip, unsure, disabled, onChange }: ChipFieldProps) => {
         id={id}
         value={chip.value}
         disabled={disabled}
+        aria-describedby={unsure ? markId : undefined}
         onChange={(event) => onChange(chip.key, chip.apply(event.target.value))}
         className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30"
       >
@@ -35,7 +37,11 @@ const ChipField = ({ chip, unsure, disabled, onChange }: ChipFieldProps) => {
           </option>
         ))}
       </select>
-      {unsure ? <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Check this</span> : null}
+      {unsure ? (
+        <span id={markId} className="text-xs font-medium text-amber-600 dark:text-amber-400">
+          Check this
+        </span>
+      ) : null}
     </div>
   )
 }
