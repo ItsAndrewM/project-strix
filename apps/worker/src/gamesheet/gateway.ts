@@ -161,7 +161,7 @@ const periodOf = (raw: string): number | null => {
   return overtime?.[1] === undefined ? null : 3 + Number.parseInt(overtime[1], 10)
 }
 
-const positionOf = (raw: string | null | undefined): string | null => {
+const trimmedOrNull = (raw: string | null | undefined): string | null => {
   const trimmed = raw?.trim() ?? ""
   return trimmed === "" ? null : trimmed
 }
@@ -172,7 +172,7 @@ const playerOf =
     id: row.id,
     number: row.number !== null && JERSEY.test(row.number) ? Number.parseInt(row.number, 10) : null,
     name: `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim(),
-    position: fallbackPosition ?? positionOf(row.position),
+    position: fallbackPosition ?? trimmedOrNull(row.position),
   })
 
 const teamOf = (team: typeof Team.Type, lineup: typeof Lineup.Type) => ({
@@ -228,7 +228,7 @@ const idOf = (raw: typeof onIceId.Type): number | null => (isInt(raw) ? raw : wh
 
 const onIceIdOf = (element: typeof onIceElement.Type): number | null => {
   if (isInt(element) || isText(element)) return idOf(element)
-  for (const candidate of [element.id, element.playerId]) {
+  for (const candidate of [element.playerId, element.id]) {
     const nested = decodeOnIceId(candidate)
     const id = Option.isSome(nested) ? idOf(nested.value) : null
     if (id !== null) return id
@@ -261,11 +261,6 @@ const goalsOf = (home: ReadonlyArray<BoxGoalRow>, visitor: ReadonlyArray<BoxGoal
     onIceAgainst: onIceOf(row.minus),
   }))
 
-const labelOf = (raw: string | null | undefined): string | null => {
-  const trimmed = raw?.trim() ?? ""
-  return trimmed === "" ? null : trimmed
-}
-
 const hasPenalty = (row: BoxPenaltyRow): row is TimedPenalty => row.penalty !== null && row.penalty !== undefined
 
 const penaltiesOf = (
@@ -279,7 +274,7 @@ const penaltiesOf = (
       period,
       clock,
       playerId: playerIdOf(row.penalized?.id),
-      label: labelOf(row.penalty.label),
+      label: trimmedOrNull(row.penalty.label),
       minutes: wholeNumberOf(row.penalty.length),
     }),
   )

@@ -60,7 +60,7 @@ describe("asking a question", () => {
     expect(answer.plan).toEqual({
       event: "goals",
       playerNumber: 9,
-      team: null,
+      team: "Harbour Seals",
       lastGames: 3,
       period: null,
       strength: null,
@@ -113,6 +113,7 @@ describe("asking a question", () => {
       expect(response.status).toBe(200)
       expect(answer.plan).toEqual(fallback)
       expect(answer.unsure).toEqual(everyChip)
+      expect(answer.notes[0]).toBe("Could not read the question. Set the chips below.")
     }
     expect(logged.mock.calls.filter(([entry]) => entry.event === "planner-unavailable")).toHaveLength(2)
 
@@ -162,9 +163,20 @@ describe("asked questions", () => {
       .run()
 
     const listed: ReadonlyArray<AskedQuestion> = await (await recentQuestions(env)).json()
-    expect(listed.map(({ text, by }) => ({ text, by }))).toEqual([
-      { text: "second question", by: EMAIL },
-      { text: "first question", by: EMAIL },
-    ])
+    expect(listed.map(({ text }) => text)).toEqual(["second question", "first question"])
+    expect(listed.every((question) => !("by" in question))).toBe(true)
+    const stored = await env.DB.prepare("SELECT by FROM questions WHERE text = ?")
+      .bind("first question")
+      .all<{ by: string }>()
+    expect(stored.results).toEqual([{ by: EMAIL }])
+  })
+
+  it("lists a repeated question once, at its newest position", async () => {
+    await ask(plannerOver(clefAnswering(recorded)), "first question")
+    await ask(plannerOver(clefAnswering(recorded)), "second question")
+    await ask(plannerOver(clefAnswering(recorded)), "first question")
+
+    const listed: ReadonlyArray<AskedQuestion> = await (await recentQuestions(env)).json()
+    expect(listed.map(({ text }) => text)).toEqual(["first question", "second question"])
   })
 })

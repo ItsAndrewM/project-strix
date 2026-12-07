@@ -22,8 +22,8 @@
     },
     "team": {
       "type": "choice",
-      "choice": "none",
-      "probabilities": { "none": 0.8, "Harbour Seals": 0.1, "Ridge Owls": 0.1 },
+      "choice": "team_0",
+      "probabilities": { "team_0": 0.8, "team_1": 0.1, "none": 0.1 },
       "confidence": 0.8
     },
     "games": {

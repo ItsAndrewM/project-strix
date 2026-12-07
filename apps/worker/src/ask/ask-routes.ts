@@ -69,21 +69,30 @@ const indexed = async (env: Env) => {
 
 type Index = Awaited<ReturnType<typeof indexed>>
 
-const answerFor = (index: Index, plan: Plan, unsure: ReadonlyArray<string>): Answer => ({
-  plan,
-  unsure,
-  ...answerPlan(plan, index.answerGames, index.events, index.players),
-  options: index.options,
-})
+const UNREADABLE = "Could not read the question. Set the chips below."
+
+const answerFor = (
+  index: Index,
+  plan: Plan,
+  unsure: ReadonlyArray<string>,
+  lead: ReadonlyArray<string> = [],
+): Answer => {
+  const answered = answerPlan(plan, index.answerGames, index.events, index.players)
+  return { plan, unsure, ...answered, notes: [...lead, ...answered.notes], options: index.options }
+}
 
 const answerJson = (answer: Answer): Response => Response.json(encodeAnswer(answer), { headers: NO_STORE })
 
-const planned = async (request: Request, deps: AskDeps, text: string, options: PlanOptions): Promise<Planned> => {
+interface PlannedAsk extends Planned {
+  readonly lead: ReadonlyArray<string>
+}
+
+const planned = async (request: Request, deps: AskDeps, text: string, options: PlanOptions): Promise<PlannedAsk> => {
   try {
-    return await (await deps.planner()).plan(text, options)
+    return { ...(await (await deps.planner()).plan(text, options)), lead: [] }
   } catch (cause) {
     logOutage("planner-unavailable", routeOf(request.method, request.url), messageOf(cause))
-    return { plan: FALLBACK_PLAN, unsure: CHIPS }
+    return { plan: FALLBACK_PLAN, unsure: CHIPS, lead: [UNREADABLE] }
   }
 }
 
@@ -102,8 +111,8 @@ export const askQuestion = async (request: Request, env: Env, email: string, dep
   if (Result.isFailure(decoded)) return errorResponse(invalidInputFrom(decoded.failure.issue))
   const { text } = decoded.success
   const index = await indexed(env)
-  const { plan, unsure } = await planned(request, deps, text, index.options)
-  const answer = answerFor(index, plan, unsure)
+  const { plan, unsure, lead } = await planned(request, deps, text, index.options)
+  const answer = answerFor(index, plan, unsure, lead)
   await remember(request, env, email, text, plan)
   return answerJson(answer)
 }
@@ -118,13 +127,14 @@ interface QuestionRow {
   id: string
   text: string
   plan: string
-  by: string
   at: number
 }
 
 export const recentQuestions = async (env: Env): Promise<Response> => {
   const { results } = await env.DB.prepare(
-    "SELECT id, text, plan, by, at FROM questions ORDER BY at DESC, rowid DESC LIMIT ?",
+    `SELECT id, text, plan, at FROM questions
+     WHERE rowid IN (SELECT MAX(rowid) FROM questions GROUP BY text)
+     ORDER BY at DESC, rowid DESC LIMIT ?`,
   )
     .bind(RECENT)
     .all<QuestionRow>()

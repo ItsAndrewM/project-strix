@@ -56,7 +56,6 @@ export const AskedQuestion = Schema.Struct({
   id: Schema.String,
   text: Schema.String,
   plan: Plan,
-  by: Schema.String,
   at: Schema.Int,
 })
 export type AskedQuestion = typeof AskedQuestion.Type

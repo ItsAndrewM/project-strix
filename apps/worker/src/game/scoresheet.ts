@@ -136,7 +136,11 @@ export const refreshScoresheet = async (deps: ScoresheetDeps, gateway: Gateway):
   })
   if (detail === undefined) throw new NotFound()
   saveScoresheet(deps.sql, detail.scoresheet)
-  changeGame(deps.sql, (current) => current)
+  changeGame(deps.sql, (current) => ({
+    ...current,
+    gamesheet:
+      current.gamesheet === null ? null : { ...current.gamesheet, scheduledStart: detail.scoresheet.scheduledStart },
+  }))
   await deps.publish(["events", "game"])
   const placed = placedScoresheetOf(deps.sql)
   if (placed === undefined) throw new NotFound()

@@ -4,7 +4,7 @@ import { env, runInDurableObject } from "cloudflare:test"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { recordData } from "../src/game/recordings.ts"
 import { refreshScoresheet } from "../src/game/scoresheet.ts"
-import { readGame, saveRecordings } from "../src/game/store.ts"
+import { changeGame, readGame, saveRecordings } from "../src/game/store.ts"
 import type { Gateway } from "../src/gamesheet/gateway.ts"
 import type { DataProgress } from "../src/slicer/protocol.ts"
 import { GOAL } from "./answers.ts"
@@ -72,6 +72,12 @@ describe("a game imported in scoresheet mode", () => {
     const { id } = await imported()
     const first = await scoresheetOf(id)
     const secondGoal = { ...first.scoresheet.goals[0]!, key: "g2", clock: "05:00" }
+    await runInDurableObject(env.GAME.getByName(id), (_instance, state) => {
+      changeGame(state.storage.sql, (game) => ({
+        ...game,
+        gamesheet: game.gamesheet === null ? null : { ...game.gamesheet, scheduledStart: null },
+      }))
+    })
     const gateway: Gateway = {
       seasonGames: () => Promise.reject(new Error("not used")),
       gameDetail: async () => ({
@@ -100,6 +106,11 @@ describe("a game imported in scoresheet mode", () => {
       (_instance, state) => readGame(state.storage.sql)?.counts.events,
     )
     expect(storedEvents).toBe(3)
+    const start = await runInDurableObject(
+      env.GAME.getByName(id),
+      (_instance, state) => readGame(state.storage.sql)?.gamesheet?.scheduledStart,
+    )
+    expect(start).toBe("2026-11-14T19:30:00")
   })
 
   it("refresh answers service unavailable when the gateway fails and stores nothing", async () => {

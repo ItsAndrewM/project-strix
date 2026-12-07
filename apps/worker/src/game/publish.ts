@@ -70,16 +70,22 @@ const playersOf = (gameId: string, { scoresheet }: PlacedScoresheet): ReadonlyAr
     })),
   )
 
+const mirrorSheet = async (sql: SqlStorage, db: D1Database, gameId: string): Promise<void> => {
+  try {
+    const placed = placedScoresheetOf(sql)
+    if (placed === undefined) return
+    await replaceSheet(db, gameId, eventsOf(gameId, placed), playersOf(gameId, placed))
+  } catch (cause) {
+    logSheetIndexFailure(gameId, cause)
+  }
+}
+
 const indexLatest = async (sql: SqlStorage, db: D1Database): Promise<void> => {
   const game = readGame(sql)
   if (game === undefined) return
   await updateGame(db, game).catch((cause: unknown) => logIndexFailure(game.id, cause))
   if (game.mode !== "scoresheet") return
-  const placed = placedScoresheetOf(sql)
-  if (placed === undefined) return
-  await replaceSheet(db, game.id, eventsOf(game.id, placed), playersOf(game.id, placed)).catch((cause: unknown) =>
-    logSheetIndexFailure(game.id, cause),
-  )
+  await mirrorSheet(sql, db, game.id)
 }
 
 export const publisherFor = (ctx: DurableObjectState, db: D1Database, broadcast: Broadcast): Publish => {

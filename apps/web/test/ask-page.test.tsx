@@ -59,7 +59,6 @@ const recent: AskedQuestion = {
   id: "q1",
   text: "goals by 9",
   plan: answerWith([], null).plan,
-  by: "coach@example.test",
   at: 1,
 }
 

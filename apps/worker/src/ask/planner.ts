@@ -55,14 +55,20 @@ const PERIODS = { "1": "the first period", "2": "the second period", "3": "the t
 const describeAll = (keys: ReadonlyArray<string>, describe: (key: string) => string): Record<string, string> =>
   Object.fromEntries(keys.map((key) => [key, describe(key)]))
 
+const indexKeys = (prefix: string, titles: ReadonlyArray<string>): Record<string, string> =>
+  Object.fromEntries(titles.map((title, index) => [`${prefix}_${index}`, title]))
+
+const titleOf = (prefix: string, titles: ReadonlyArray<string>, key: string | null): string | null =>
+  key === null ? null : (indexKeys(prefix, titles)[key] ?? null)
+
 const realChoices = (options: PlanOptions) => ({
   event: EVENTS,
   player: describeAll(options.numbers.map(String), (number) => `jersey number ${number}`),
-  team: describeAll(options.teams, (team) => team),
+  team: indexKeys("team", options.teams),
   games: { all: "every game", ...describeAll(GAME_COUNTS, (count) => `the last ${count} games`) },
   period: { any: "any period", ...PERIODS },
   strength: STRENGTHS,
-  infraction: describeAll(options.infractions, (label) => label),
+  infraction: indexKeys("infraction", options.infractions),
 })
 
 const INSTRUCTIONS = {
@@ -131,7 +137,7 @@ const PERIOD_NUMBERS = new Map([
   ["overtime", 4],
 ])
 
-export const planFrom = (answers: Answers, options: PlanOptions): Planned => {
+const planFrom = (answers: Answers, options: PlanOptions): Planned => {
   const picks = {
     event: pickFor(answers, options, "event"),
     player: pickFor(answers, options, "player"),
@@ -149,11 +155,11 @@ export const planFrom = (answers: Answers, options: PlanOptions): Planned => {
   const plan: Plan = {
     event: event._tag === "Some" ? event.value : FALLBACK_PLAN.event,
     playerNumber: player,
-    team: picks.team.value,
+    team: titleOf("team", options.teams, picks.team.value),
     lastGames: games,
     period: picks.period.value === "any" ? null : period,
     strength: strength._tag === "Some" ? strength.value : null,
-    infraction: picks.infraction.value,
+    infraction: titleOf("infraction", options.infractions, picks.infraction.value),
   }
   const unsure = CHIPS.filter((chip) => picks[chip].unsure || (chip === "event" && event._tag === "None"))
   return { plan, unsure }
