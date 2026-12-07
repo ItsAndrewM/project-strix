@@ -13,7 +13,14 @@ import { logDataFailure, logDataRetry } from "../logs.ts"
 import type { DataProgress } from "../slicer/protocol.ts"
 import type { IngestDeps } from "./ingest.ts"
 import { sourcesOf } from "./ranges.ts"
-import { changeGame, countDataAttempt, markRecordingData, readGame, readRecordings } from "./store.ts"
+import {
+  changeGame,
+  countDataAttempt,
+  markRecordingData,
+  readGame,
+  readRecordings,
+  type RecordingRow,
+} from "./store.ts"
 
 export const DATA_TIMEOUT_MS = 12 * 60_000
 export const DATA_CHECK_MS = 60_000
@@ -44,6 +51,11 @@ const saveEntries = (
   }
 }
 
+const videoGameIdOf = (recordings: ReadonlyArray<RecordingRow>, importedGameId: number | null): number | null => {
+  const ids = recordings.flatMap(({ gameIdInVideo }) => (gameIdInVideo === null ? [] : [gameIdInVideo]))
+  return ids.find((id) => id === importedGameId) ?? ids[0] ?? null
+}
+
 export const recordData = (sql: SqlStorage, idx: number, progress: ReadonlyArray<DataProgress>): void => {
   const offsetMs = readRecordings(sql)
     .filter((recording) => recording.index < idx)
@@ -61,8 +73,8 @@ export const recordData = (sql: SqlStorage, idx: number, progress: ReadonlyArray
     hasData ? "done" : "none",
     idx,
   )
-  const videoGameId = readRecordings(sql).find((recording) => recording.gameIdInVideo !== null)?.gameIdInVideo ?? null
-  changeGame(sql, (game) => ({ ...game, videoGameId }))
+  const recordings = readRecordings(sql)
+  changeGame(sql, (game) => ({ ...game, videoGameId: videoGameIdOf(recordings, game.gamesheet?.gameId ?? null) }))
 }
 
 const withinTimeout = <T>(work: Promise<T>): Promise<T> => {

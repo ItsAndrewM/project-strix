@@ -148,5 +148,12 @@ describe("a game imported in scoresheet mode", () => {
   it("a video of another game is reported", async () => {
     const { id } = await imported()
     expect((await recorded(id, dataOf(9999)))?.videoGameId).toBe(9999)
+
+    const both = await runInDurableObject(env.GAME.getByName(id), (_instance, state) => {
+      recordData(state.storage.sql, 0, dataOf(9999))
+      recordData(state.storage.sql, 1, dataOf(5001))
+      return readGame(state.storage.sql)
+    })
+    expect(both?.videoGameId).toBe(5001)
   })
 })
