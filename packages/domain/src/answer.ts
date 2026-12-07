@@ -212,15 +212,17 @@ const rowOf = (scope: Scope, event: EventLike): RowLike => {
 
 const rowsFor = (
   plan: PlanLike,
-  kind: RowEvent,
+  kinds: ReadonlyArray<RowEvent>,
   scopes: ReadonlyArray<Scope>,
   events: ReadonlyArray<EventLike>,
 ): ReadonlyArray<ScopedRow> =>
   scopes.flatMap((scope) =>
-    events
-      .filter(
-        (event) =>
-          event.gameId === scope.game.id && belongsToPlan(plan, scope, kind, event) && passesFilters(plan, event),
+    kinds
+      .flatMap((kind) =>
+        events.filter(
+          (event) =>
+            event.gameId === scope.game.id && belongsToPlan(plan, scope, kind, event) && passesFilters(plan, event),
+        ),
       )
       .toSorted(chronological)
       .map((event) => ({ scope, row: rowOf(scope, event) })),
@@ -263,7 +265,7 @@ export const answerPlan = (
   players: ReadonlyArray<PlayerLike>,
 ): PlanAnswer => {
   const scopes = scopesOf(plan, games, players)
-  const scoped = needsPlayer(plan) ? [] : rowKinds(plan.event).flatMap((kind) => rowsFor(plan, kind, scopes, events))
+  const scoped = needsPlayer(plan) ? [] : rowsFor(plan, rowKinds(plan.event), scopes, events)
   const rows = scoped.map(({ row }) => row)
   return {
     count: rows.length,

@@ -224,8 +224,8 @@ describe("answers a plan from the mirrored scoresheets", () => {
     },
     {
       name: "points by a player count a goal and an assist in the same game once each",
-      plan: { event: "points", playerNumber: 7, team: "Foxes" },
-      texts: ["#7 from #9", "#9 from #7", "#9 from #7, #9 (SH)", "#9 from #7"],
+      plan: { event: "points", playerNumber: 9, team: "Foxes" },
+      texts: ["#7 from #9", "#9 from #7", "#9 from #7, #9 (SH)", "#9 from #7", "#9"],
       gamesInScope: 4,
       notes: [noVideo, stillProcessing],
     },
