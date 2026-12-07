@@ -2,7 +2,7 @@ import { type AnswerRow, type Placement, Placement as PlacementSchema, type Plan
 import { Schema } from "effect"
 import { periodLabel } from "../game/scoresheet-format.ts"
 
-export const LEAD_MS = 12_000
+const LEAD_MS = 12_000
 
 const NOUNS = {
   goals: ["goal", "goals"],
@@ -17,10 +17,8 @@ export const countLine = (count: number, event: PlanEvent) => `${count} ${NOUNS[
 
 export const scopeLine = (games: number) => `${games} ${games === 1 ? "game" : "games"} in Strix`
 
-const DATE_LENGTH = "YYYY-MM-DD".length
-
-export const rowHeading = ({ gameName, date, period, clock }: AnswerRow) =>
-  [gameName, date?.slice(0, DATE_LENGTH), `${periodLabel(period)} ${clock}`].filter(Boolean).join(" · ")
+export const rowHeading = ({ gameName, team, period, clock }: AnswerRow) =>
+  [gameName, team, `${periodLabel(period)} ${clock}`].join(" · ")
 
 const isPlacedKind = Schema.is(PlacementSchema.fields.placed)
 

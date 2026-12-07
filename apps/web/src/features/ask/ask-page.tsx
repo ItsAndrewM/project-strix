@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { QueryError } from "@/components/query-error.tsx"
 import { describeError } from "@/lib/describe-error.ts"
 import { AnswerList } from "./answer-list.tsx"
@@ -27,8 +28,10 @@ export const AskPage = () => {
             disabled={pending}
             onChange={edit}
           />
-          <RowPlayer player={player} />
-          <AnswerList answer={shown.answer} busyRow={player.loading ? player.playing : null} onPlay={player.play} />
+          <div className={cn("grid gap-4", player.playing !== null && "lg:grid-cols-2")}>
+            <RowPlayer player={player} />
+            <AnswerList answer={shown.answer} busyRow={player.loading ? player.playing : null} onPlay={player.play} />
+          </div>
         </>
       )}
       <RecentQuestions disabled={pending} onPick={askAgain} />
