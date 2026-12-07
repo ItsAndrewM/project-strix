@@ -20,11 +20,17 @@ export const NEW_GAME: NewGame = {
 const devAccess: CloudflareAccessContext = { aud: "strix-local", getIdentity: async () => ({ email: EMAIL }) }
 
 export const applySchema = async (db: D1Database): Promise<void> => {
-  await db.prepare(schema).run()
+  for (const statement of schema.split(";").filter((part) => part.trim() !== "")) {
+    await db.prepare(statement).run()
+  }
 }
 
 export const clearGames = async (db: D1Database): Promise<void> => {
-  await db.prepare("DELETE FROM games").run()
+  await db.batch([
+    db.prepare("DELETE FROM games"),
+    db.prepare("DELETE FROM sheet_events"),
+    db.prepare("DELETE FROM sheet_players"),
+  ])
 }
 
 export const asDev = (path: string, init: RequestInit<IncomingRequestCfProperties> = {}) => {

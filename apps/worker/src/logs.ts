@@ -54,6 +54,10 @@ export const logIndexFailure = (gameId: string, cause: unknown): void => {
   console.error({ event: "index-failed", gameId, cause: messageOf(cause) })
 }
 
+export const logSheetIndexFailure = (gameId: string, cause: unknown): void => {
+  console.error({ event: "sheet-index-failed", gameId, cause: messageOf(cause) })
+}
+
 export const logClassifyFailure = (gameId: string, clipIndex: number, attempts: number, cause: unknown): void => {
   console.error({ event: "classify-failed", gameId, clipIndex, attempts, cause: messageOf(cause) })
 }

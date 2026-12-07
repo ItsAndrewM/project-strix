@@ -113,12 +113,13 @@ export class GameDO extends DurableObject<Env> {
     saveGame(this.ctx.storage.sql, game)
   }
 
-  importGame(game: Game, scoresheet: Scoresheet): void {
+  async importGame(game: Game, scoresheet: Scoresheet): Promise<void> {
     const { storage } = this.ctx
     storage.transactionSync(() => {
       saveGame(storage.sql, game)
       saveScoresheet(storage.sql, scoresheet)
     })
+    await this.publish(["game", "events"])
   }
 
   async clipReady(clip: Clip): Promise<void> {
