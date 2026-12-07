@@ -241,8 +241,8 @@ const planNotes = (plan: PlanLike, scopes: ReadonlyArray<Scope>): ReadonlyArray<
 }
 
 const gameNote = ({ game }: Scope): ReadonlyArray<string> => {
-  if (!game.ready) return [`${game.name}: still processing`]
-  return game.hasVideo ? [] : [`${game.name}: no video yet`]
+  if (!game.hasVideo) return [`${game.name}: no video yet`]
+  return game.ready ? [] : [`${game.name}: still processing`]
 }
 
 const gameNotes = (scoped: ReadonlyArray<ScopedRow>): ReadonlyArray<string> => {

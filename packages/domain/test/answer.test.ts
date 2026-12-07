@@ -5,7 +5,7 @@ import type { AnswerGame, EventLike, PlanLike, PlayerLike } from "../src/index.t
 const games: ReadonlyArray<AnswerGame> = [
   { id: "g1", name: "Foxes v Owls", date: "2026-10-01T19:00:00Z", ready: true, hasVideo: true },
   { id: "g2", name: "Owls v Foxes", date: "2026-10-08T19:00:00Z", ready: false, hasVideo: true },
-  { id: "g3", name: "Foxes v Wolves", date: "2026-10-15T19:00:00Z", ready: true, hasVideo: false },
+  { id: "g3", name: "Foxes v Wolves", date: "2026-10-15T19:00:00Z", ready: false, hasVideo: false },
   { id: "g4", name: "Not imported", date: "2026-10-20T19:00:00Z", ready: true, hasVideo: true },
   { id: "g5", name: "Undated", date: null, ready: true, hasVideo: true },
 ]
