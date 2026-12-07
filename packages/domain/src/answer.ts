@@ -74,6 +74,11 @@ export interface PlanAnswer {
   readonly notes: ReadonlyArray<string>
 }
 
+interface ScopedRow {
+  readonly scope: Scope
+  readonly row: RowLike
+}
+
 interface Scope {
   readonly game: AnswerGame
   readonly lineup: ReadonlyArray<PlayerLike>
@@ -130,16 +135,13 @@ const scopesOf = (
   players: ReadonlyArray<PlayerLike>,
 ): ReadonlyArray<Scope> => {
   const grouped = playersByGame(players)
-  const scopes = games
-    .toSorted(byDateDescending)
-    .flatMap((game) => {
-      const lineup = grouped.get(game.id) ?? []
-      return lineup.length === 0
-        ? []
-        : [{ game, lineup, matching: lineup.filter((player) => matchesPlan(plan, player)) }]
-    })
-    .filter((scope) => scope.matching.length > 0)
-  return plan.lastGames === null ? scopes : scopes.slice(0, plan.lastGames)
+  const eligible = games.toSorted(byDateDescending).flatMap((game) => {
+    const lineup = grouped.get(game.id) ?? []
+    return lineup.length === 0 ? [] : [{ game, lineup, matching: lineup.filter((player) => matchesPlan(plan, player)) }]
+  })
+  return plan.lastGames === null
+    ? eligible
+    : eligible.filter((scope) => scope.matching.length > 0).slice(0, plan.lastGames)
 }
 
 const passesFilters = (plan: PlanLike, event: EventLike): boolean => {
@@ -186,6 +188,11 @@ const penaltyText = (event: EventLike, numbers: Map<number | null, number>): str
   return `${jerseyText(numbers, event.playerId)}${label}${minutes}`
 }
 
+const sideTitle = (lineup: ReadonlyArray<PlayerLike>, side: Side): string => {
+  const [title = ""] = lineup.filter((player) => player.team === side).map((player) => player.teamTitle)
+  return title
+}
+
 const rowOf = (scope: Scope, event: EventLike): RowLike => {
   const numbers = jerseys(scope.lineup)
   return {
@@ -194,9 +201,7 @@ const rowOf = (scope: Scope, event: EventLike): RowLike => {
     date: scope.game.date,
     period: event.period,
     clock: event.clock,
-    team: [
-      ...new Set(scope.lineup.filter((player) => player.team === event.team).map((player) => player.teamTitle)),
-    ].join(""),
+    team: sideTitle(scope.lineup, event.team),
     text: event.kind === "goal" ? goalText(event, numbers) : penaltyText(event, numbers),
     videoMs: event.videoMs,
     precisionMs: event.precisionMs,
@@ -210,7 +215,7 @@ const rowsFor = (
   kind: RowEvent,
   scopes: ReadonlyArray<Scope>,
   events: ReadonlyArray<EventLike>,
-): ReadonlyArray<RowLike> =>
+): ReadonlyArray<ScopedRow> =>
   scopes.flatMap((scope) =>
     events
       .filter(
@@ -218,7 +223,7 @@ const rowsFor = (
           event.gameId === scope.game.id && belongsToPlan(plan, scope, kind, event) && passesFilters(plan, event),
       )
       .toSorted(chronological)
-      .map((event) => rowOf(scope, event)),
+      .map((event) => ({ scope, row: rowOf(scope, event) })),
   )
 
 const rowKinds = (event: PlanEventName): ReadonlyArray<RowEvent> =>
@@ -227,7 +232,7 @@ const rowKinds = (event: PlanEventName): ReadonlyArray<RowEvent> =>
 const needsPlayer = (plan: PlanLike): boolean => plan.playerNumber === null && !TEAM_EVENTS.includes(plan.event)
 
 const planNotes = (plan: PlanLike, scopes: ReadonlyArray<Scope>): ReadonlyArray<string> => {
-  const titles = new Set(scopes.flatMap((scope) => scope.matching.map((player) => player.teamTitle)))
+  const titles = new Set(scopes.flatMap((scope) => scope.matching.map((player) => normalize(player.teamTitle))))
   const twoTeams =
     plan.playerNumber !== null && plan.team === null && titles.size > 1
       ? [`#${plan.playerNumber} is worn on ${titles.size} teams. Pick a team.`]
@@ -240,6 +245,17 @@ const gameNote = ({ game }: Scope): ReadonlyArray<string> => {
   return game.hasVideo ? [] : [`${game.name}: no video yet`]
 }
 
+const gameNotes = (scoped: ReadonlyArray<ScopedRow>): ReadonlyArray<string> => {
+  const seen = new Set<string>()
+  const notes: Array<string> = []
+  for (const { scope } of scoped) {
+    if (seen.has(scope.game.id)) continue
+    seen.add(scope.game.id)
+    notes.push(...gameNote(scope))
+  }
+  return notes
+}
+
 export const answerPlan = (
   plan: PlanLike,
   games: ReadonlyArray<AnswerGame>,
@@ -247,12 +263,12 @@ export const answerPlan = (
   players: ReadonlyArray<PlayerLike>,
 ): PlanAnswer => {
   const scopes = scopesOf(plan, games, players)
-  const rows = needsPlayer(plan) ? [] : rowKinds(plan.event).flatMap((kind) => rowsFor(plan, kind, scopes, events))
-  const inGameOrder = games.flatMap((game) => scopes.filter((scope) => scope.game.id === game.id).flatMap(gameNote))
+  const scoped = needsPlayer(plan) ? [] : rowKinds(plan.event).flatMap((kind) => rowsFor(plan, kind, scopes, events))
+  const rows = scoped.map(({ row }) => row)
   return {
     count: rows.length,
     rows,
     gamesInScope: scopes.length,
-    notes: [...planNotes(plan, scopes), ...inGameOrder],
+    notes: [...planNotes(plan, scopes), ...gameNotes(scoped)],
   }
 }
