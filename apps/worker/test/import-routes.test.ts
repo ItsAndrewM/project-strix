@@ -74,7 +74,7 @@ describe("POST /api/imports", () => {
       name: "Harbour Seals at Ridge Owls, 2026-11-14",
       home: { name: "Ridge Owls", jersey: "white", roster: [4, 10, 30] },
       away: { name: "Harbour Seals", jersey: "red", roster: [9, 14, 31] },
-      gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771" },
+      gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771", scheduledStart: "2026-11-14T19:30:00" },
       videoGameId: null,
     })
     expect(await listGames(env.DB)).toHaveLength(1)

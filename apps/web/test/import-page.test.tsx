@@ -63,7 +63,7 @@ const imported: Game = {
   durationMs: null,
   createdAt: 0,
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
-  gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771" },
+  gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771", scheduledStart: null },
   videoGameId: null,
 }
 

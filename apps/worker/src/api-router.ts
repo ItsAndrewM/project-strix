@@ -113,9 +113,7 @@ const routeAsk = (
 ): Promise<Response> | undefined => {
   const unavailableIndex = unavailable(route, "index-unavailable")
   if (pathname === QUESTIONS_PATH && request.method === "POST") {
-    return plannerFor(env)
-      .then((planner) => askQuestion(request, env, email, { planner }))
-      .catch(unavailableIndex)
+    return askQuestion(request, env, email, { planner: () => plannerFor(env) }).catch(unavailableIndex)
   }
   if (pathname === QUESTIONS_PATH && request.method === "GET") return recentQuestions(env).catch(unavailableIndex)
   if (pathname === ANSWERS_PATH && request.method === "POST")

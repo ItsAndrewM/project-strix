@@ -89,7 +89,12 @@ const importedGame = (newImport: NewImport, scoresheet: Scoresheet, surfaceId: s
   durationMs: null,
   createdAt: Date.now(),
   counts: { clips: 0, classified: 0, events: 0, drafts: 0, needs: 0 },
-  gamesheet: { gameId: scoresheet.gamesheetGameId, seasonId: scoresheet.seasonId, surfaceId },
+  gamesheet: {
+    gameId: scoresheet.gamesheetGameId,
+    seasonId: scoresheet.seasonId,
+    surfaceId,
+    scheduledStart: scoresheet.scheduledStart,
+  },
   videoGameId: null,
 })
 

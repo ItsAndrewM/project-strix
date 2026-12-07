@@ -65,7 +65,9 @@ describe("Game", () => {
     expect(decoded.gamesheet).toBeNull()
     expect(decoded.videoGameId).toBeNull()
 
-    const gamesheet = { gameId: 5001, seasonId: 1001, surfaceId: "771" }
+    const gamesheet = { gameId: 5001, seasonId: 1001, surfaceId: "771", scheduledStart: "2026-11-14T19:30:00" }
+    const linkedBeforeStarts = { ...stored, gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: "771" } }
+    expect(Schema.decodeUnknownSync(gameCodec)(linkedBeforeStarts).gamesheet?.scheduledStart).toBeNull()
     const encoded = Schema.encodeSync(gameCodec)({ ...decoded, gamesheet })
     expect(Schema.decodeUnknownSync(gameCodec)(encoded).gamesheet).toEqual(gamesheet)
   })

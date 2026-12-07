@@ -1,27 +1,36 @@
 /**
  * The three question routes. A question is planned by the injected `Planner`, answered from the games index and
  * the mirrored scoresheet rows, and remembered. An answer is scoped to games in the index: rows of any other game
- * are ignored. Index failures throw to the router, which answers 503.
+ * are ignored. Index failures throw to the router, which answers 503; a planner or store failure never fails the
+ * ask: the planner falls back to the default plan with every chip unsure, and a question that cannot be stored is
+ * answered all the same.
  */
 import { Answer, AskedQuestion, invalidInputFrom, Plan, type PlanOptions } from "@strix/contracts"
 import { type AnswerGame, answerPlan } from "@strix/domain"
-import { Result, Schema } from "effect"
+import { Option, Result, Schema } from "effect"
 import type { Env } from "../env.ts"
 import { errorResponse } from "../error-response.ts"
 import { listGames } from "../games-index/games-index.ts"
 import { readSheets } from "../games-index/sheet-index.ts"
-import type { Planner } from "./planner.ts"
+import { logOutage, messageOf, routeOf } from "../logs.ts"
+import { CHIPS, FALLBACK_PLAN, type Planned, type Planner } from "./planner.ts"
 
 const NO_STORE = { "cache-control": "no-store" }
 const RECENT = 20
+const MAX_QUESTION = 300
 
 export interface AskDeps {
-  readonly planner: Planner
+  readonly planner: () => Promise<Planner>
 }
 
-const decodeAsk = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Struct({ text: Schema.NonEmptyString })), {
-  errors: "all",
-})
+const decodeAsk = Schema.decodeUnknownResult(
+  Schema.fromJsonString(
+    Schema.Struct({ text: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_QUESTION)) }),
+  ),
+  {
+    errors: "all",
+  },
+)
 const decodeGiven = Schema.decodeUnknownResult(
   Schema.fromJsonString(Schema.toCodecJson(Schema.Struct({ plan: Plan }))),
   {
@@ -30,7 +39,7 @@ const decodeGiven = Schema.decodeUnknownResult(
 )
 const PlanJson = Schema.fromJsonString(Schema.toCodecJson(Plan))
 const encodePlan = Schema.encodeSync(PlanJson)
-const decodePlan = Schema.decodeUnknownSync(PlanJson)
+const decodePlan = Schema.decodeUnknownOption(PlanJson)
 const encodeAnswer = Schema.encodeSync(Schema.toCodecJson(Answer))
 const encodeAsked = Schema.encodeSync(Schema.toCodecJson(Schema.Array(AskedQuestion)))
 
@@ -46,7 +55,7 @@ const indexed = async (env: Env) => {
   const answerGames = games.map((game): AnswerGame => ({
     id: game.id,
     name: game.name,
-    date: null,
+    date: game.gamesheet?.scheduledStart ?? null,
     ready: game.status === "ready",
     hasVideo: game.source !== null,
   }))
@@ -69,16 +78,33 @@ const answerFor = (index: Index, plan: Plan, unsure: ReadonlyArray<string>): Ans
 
 const answerJson = (answer: Answer): Response => Response.json(encodeAnswer(answer), { headers: NO_STORE })
 
+const planned = async (request: Request, deps: AskDeps, text: string, options: PlanOptions): Promise<Planned> => {
+  try {
+    return await (await deps.planner()).plan(text, options)
+  } catch (cause) {
+    logOutage("planner-unavailable", routeOf(request.method, request.url), messageOf(cause))
+    return { plan: FALLBACK_PLAN, unsure: CHIPS }
+  }
+}
+
+const remember = async (request: Request, env: Env, email: string, text: string, plan: Plan): Promise<void> => {
+  try {
+    await env.DB.prepare("INSERT INTO questions (id, text, plan, by, at) VALUES (?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), text, encodePlan(plan), email, Date.now())
+      .run()
+  } catch (cause) {
+    logOutage("questions-unavailable", routeOf(request.method, request.url), messageOf(cause))
+  }
+}
+
 export const askQuestion = async (request: Request, env: Env, email: string, deps: AskDeps): Promise<Response> => {
   const decoded = decodeAsk(await request.text())
   if (Result.isFailure(decoded)) return errorResponse(invalidInputFrom(decoded.failure.issue))
   const { text } = decoded.success
   const index = await indexed(env)
-  const { plan, unsure } = await deps.planner.plan(text, index.options)
+  const { plan, unsure } = await planned(request, deps, text, index.options)
   const answer = answerFor(index, plan, unsure)
-  await env.DB.prepare("INSERT INTO questions (id, text, plan, by, at) VALUES (?, ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), text, encodePlan(plan), email, Date.now())
-    .run()
+  await remember(request, env, email, text, plan)
   return answerJson(answer)
 }
 
@@ -102,6 +128,9 @@ export const recentQuestions = async (env: Env): Promise<Response> => {
   )
     .bind(RECENT)
     .all<QuestionRow>()
-  const asked = results.map((row): AskedQuestion => ({ ...row, plan: decodePlan(row.plan) }))
+  const asked = results.flatMap((row): ReadonlyArray<AskedQuestion> => {
+    const plan = decodePlan(row.plan)
+    return Option.isSome(plan) ? [{ ...row, plan: plan.value }] : []
+  })
   return Response.json(encodeAsked(asked), { headers: NO_STORE })
 }

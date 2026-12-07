@@ -1,10 +1,11 @@
 /**
  * Turns a typed question into a `Plan` with one Clef call and no video. Each chip of the plan is one pick-one
  * question over the real choices plus `none`; the model never writes a number or a row. `planFrom` never throws on a
- * malformed or partial answer set: a missing answer is `none` with the chip marked unsure, and a failed call is the
- * fallback plan with every chip unsure.
+ * malformed or partial answer set: a missing answer is `none` with the chip marked unsure. A failed call throws to
+ * the route, which answers the `FALLBACK_PLAN` with every chip unsure.
  */
 import {
+  ClefAnswer,
   type ClefQuestion,
   type ClefResponse,
   type Plan,
@@ -25,13 +26,13 @@ export interface Planner {
   plan(text: string, options: PlanOptions): Promise<Planned>
 }
 
-const CHIPS = ["event", "player", "team", "games", "period", "strength", "infraction"] as const
+export const CHIPS = ["event", "player", "team", "games", "period", "strength", "infraction"] as const
 type Chip = (typeof CHIPS)[number]
 
 const NONE = "none"
 const MIN_CONFIDENCE = 0.5
 const MIN_CHOICES = 2
-const MAX_GAMES = 10
+export const MAX_GAMES = 10
 
 const EVENTS = {
   goals: "goals scored by the player, or by the team when no player is named",
@@ -95,11 +96,15 @@ interface Pick {
   readonly unsure: boolean
 }
 
-const pickFor = (answers: ClefResponse["answers"], options: PlanOptions, chip: Chip): Pick => {
+type Answers = ClefResponse["answers"] | null | undefined
+const decodeAnswer = Schema.decodeUnknownOption(ClefAnswer)
+
+const pickFor = (answers: Answers, options: PlanOptions, chip: Chip): Pick => {
   const offered = Object.keys(realChoices(options)[chip])
   if (offered.length < MIN_CHOICES) return { value: null, unsure: false }
-  const answer = answers[chip]
-  if (answer?.type !== "choice") return { value: null, unsure: true }
+  const decoded = decodeAnswer(answers?.[chip])
+  if (decoded._tag === "None" || decoded.value.type !== "choice") return { value: null, unsure: true }
+  const answer = decoded.value
   const lowConfidence = answer.confidence < MIN_CONFIDENCE
   if (answer.choice === NONE) return { value: null, unsure: lowConfidence }
   return offered.includes(answer.choice)
@@ -107,7 +112,7 @@ const pickFor = (answers: ClefResponse["answers"], options: PlanOptions, chip: C
     : { value: null, unsure: true }
 }
 
-const FALLBACK: Plan = {
+export const FALLBACK_PLAN: Plan = {
   event: "goals",
   playerNumber: null,
   team: null,
@@ -126,7 +131,7 @@ const PERIOD_NUMBERS = new Map([
   ["overtime", 4],
 ])
 
-export const planFrom = (answers: ClefResponse["answers"], options: PlanOptions): Planned => {
+export const planFrom = (answers: Answers, options: PlanOptions): Planned => {
   const picks = {
     event: pickFor(answers, options, "event"),
     player: pickFor(answers, options, "player"),
@@ -142,7 +147,7 @@ export const planFrom = (answers: ClefResponse["answers"], options: PlanOptions)
   const player = picks.player.value === null ? null : Number(picks.player.value)
   const period = picks.period.value === null ? null : (PERIOD_NUMBERS.get(picks.period.value) ?? null)
   const plan: Plan = {
-    event: event._tag === "Some" ? event.value : FALLBACK.event,
+    event: event._tag === "Some" ? event.value : FALLBACK_PLAN.event,
     playerNumber: player,
     team: picks.team.value,
     lastGames: games,
@@ -156,12 +161,8 @@ export const planFrom = (answers: ClefResponse["answers"], options: PlanOptions)
 
 export const clefPlanner = (clef: Clef): Planner => ({
   plan: async (text, options) => {
-    try {
-      const response = await clef.run({ model: "clef-omni", state: text, questions: questionsFor(options) })
-      return planFrom(response.answers, options)
-    } catch {
-      return { plan: FALLBACK, unsure: CHIPS }
-    }
+    const response = await clef.run({ model: "clef-omni", state: text, questions: questionsFor(options) })
+    return planFrom(response.answers, options)
   },
 })
 

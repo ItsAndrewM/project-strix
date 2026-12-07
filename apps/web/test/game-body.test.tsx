@@ -147,7 +147,7 @@ describe("GameBody", () => {
       mode: "scoresheet",
       status: "ready",
       failure: null,
-      gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: null },
+      gamesheet: { gameId: 5001, seasonId: 1001, surfaceId: null, scheduledStart: null },
       videoGameId: 9999,
     }
     const clips = [0, 1, 2, 3, 4].map((index) => clip(index, "live"))

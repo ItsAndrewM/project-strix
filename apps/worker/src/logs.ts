@@ -8,6 +8,8 @@ export type Outage =
   | "game-unavailable"
   | "gateway-unavailable"
   | "surfaces-unavailable"
+  | "planner-unavailable"
+  | "questions-unavailable"
 
 export interface DefectContext {
   readonly route: string

@@ -81,6 +81,7 @@ export const GamesheetLink = Schema.Struct({
   gameId: Schema.Int,
   seasonId: Schema.Int,
   surfaceId: Schema.NullOr(Schema.String),
+  scheduledStart: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type GamesheetLink = typeof GamesheetLink.Type
 

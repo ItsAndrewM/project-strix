@@ -228,8 +228,12 @@ const idOf = (raw: typeof onIceId.Type): number | null => (isInt(raw) ? raw : wh
 
 const onIceIdOf = (element: typeof onIceElement.Type): number | null => {
   if (isInt(element) || isText(element)) return idOf(element)
-  const nested = decodeOnIceId(element.id ?? element.playerId)
-  return Option.isSome(nested) ? idOf(nested.value) : null
+  for (const candidate of [element.id, element.playerId]) {
+    const nested = decodeOnIceId(candidate)
+    const id = Option.isSome(nested) ? idOf(nested.value) : null
+    if (id !== null) return id
+  }
+  return null
 }
 
 const onIceOf = (raw: BoxGoalRow["plus"]): ReadonlyArray<number> => {
