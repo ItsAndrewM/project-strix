@@ -1,0 +1,7 @@
+CREATE TABLE questions (
+  id TEXT PRIMARY KEY,
+  text TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  by TEXT NOT NULL,
+  at INTEGER NOT NULL
+);

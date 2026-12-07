@@ -1,0 +1,55 @@
+{
+  "model": "@cf/cloudflare/clef-omni",
+  "answers": {
+    "event": {
+      "type": "choice",
+      "choice": "goals",
+      "probabilities": {
+        "goals": 0.9,
+        "assists": 0.04,
+        "points": 0.02,
+        "penalties": 0.01,
+        "on_ice_for": 0.02,
+        "on_ice_against": 0.01
+      },
+      "confidence": 0.9
+    },
+    "player": {
+      "type": "choice",
+      "choice": "9",
+      "probabilities": { "9": 0.92, "14": 0.03, "none": 0.05 },
+      "confidence": 0.92
+    },
+    "team": {
+      "type": "choice",
+      "choice": "none",
+      "probabilities": { "none": 0.8, "Harbour Seals": 0.1, "Ridge Owls": 0.1 },
+      "confidence": 0.8
+    },
+    "games": {
+      "type": "choice",
+      "choice": "3",
+      "probabilities": { "3": 0.41, "all": 0.35, "5": 0.24 },
+      "confidence": 0.41
+    },
+    "period": {
+      "type": "choice",
+      "choice": "any",
+      "probabilities": { "any": 0.95, "1": 0.05 },
+      "confidence": 0.95
+    },
+    "strength": {
+      "type": "choice",
+      "choice": "none",
+      "probabilities": { "none": 0.9, "power_play": 0.1 },
+      "confidence": 0.9
+    },
+    "infraction": {
+      "type": "choice",
+      "choice": "none",
+      "probabilities": { "none": 0.9, "Tripping": 0.1 },
+      "confidence": 0.9
+    }
+  },
+  "usage": { "input_tokens": 612, "output_tokens": 38 }
+}

@@ -36,3 +36,10 @@ CREATE TABLE sheet_players (
   name TEXT NOT NULL,
   PRIMARY KEY (game_id, player_id)
 );
+CREATE TABLE questions (
+  id TEXT PRIMARY KEY,
+  text TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  by TEXT NOT NULL,
+  at INTEGER NOT NULL
+);

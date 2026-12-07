@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 import migration from "../migrations/0001-games.sql"
 import gamesheetMigration from "../migrations/0002-gamesheet.sql"
 import sheetMigration from "../migrations/0003-sheet-index.sql"
+import questionsMigration from "../migrations/0004-questions.sql"
 import { insertGame, listGames, updateGame } from "../src/games-index/games-index.ts"
 import schema from "../src/games-index/schema.sql"
 import { applySchema, clearGames, gameAt } from "./games.ts"
@@ -19,7 +20,7 @@ describe("the games index in D1", () => {
   it("is created by the same SQL the D1 migrations apply", () => {
     const column = /ADD COLUMN (?<definition>.+);/.exec(gamesheetMigration)?.groups?.["definition"]
     const games = migration.replace("json TEXT NOT NULL\n", `json TEXT NOT NULL,\n  ${column}\n`)
-    expect(schema).toBe(games + sheetMigration)
+    expect(schema).toBe(games + sheetMigration + questionsMigration)
   })
 
   it("lists nothing before any game is created", async () => {

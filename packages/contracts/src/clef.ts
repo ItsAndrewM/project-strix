@@ -22,7 +22,7 @@ export const ClefRequest = Schema.Struct({
   model: Schema.Literal("clef-omni"),
   state: Schema.Json,
   questions: Schema.Record(Schema.String, ClefQuestion),
-  videos: Schema.Array(ClefVideo),
+  videos: Schema.optionalKey(Schema.Array(ClefVideo)),
 })
 export type ClefRequest = typeof ClefRequest.Type
 

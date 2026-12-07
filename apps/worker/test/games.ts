@@ -30,6 +30,7 @@ export const clearGames = async (db: D1Database): Promise<void> => {
     db.prepare("DELETE FROM games"),
     db.prepare("DELETE FROM sheet_events"),
     db.prepare("DELETE FROM sheet_players"),
+    db.prepare("DELETE FROM questions"),
   ])
 }
 

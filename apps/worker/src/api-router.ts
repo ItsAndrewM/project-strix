@@ -10,6 +10,8 @@ import {
 } from "@strix/contracts"
 import { Result, Schema } from "effect"
 import type { Caller } from "./access.ts"
+import { answerGivenPlan, askQuestion, recentQuestions } from "./ask/ask-routes.ts"
+import { plannerFor } from "./ask/planner.ts"
 import type { Env } from "./env.ts"
 import { errorResponse } from "./error-response.ts"
 import { insertGame, listGames } from "./games-index/games-index.ts"
@@ -20,6 +22,8 @@ const INTERNAL_HEADER_PREFIX = "x-strix-"
 const GAMES_PATH = "/api/games"
 const SEASON_GAMES_PATH = /^\/api\/seasons\/(?<id>\d+)\/games$/
 const IMPORTS_PATH = "/api/imports"
+const QUESTIONS_PATH = "/api/questions"
+const ANSWERS_PATH = "/api/answers"
 const GAME_PATH = /^\/api\/games\/(?<id>[^/]+)(?:\/.*)?$/
 const NO_STORE = { "cache-control": "no-store" }
 
@@ -100,11 +104,32 @@ const routeGamesheet = (request: Request, route: string, env: Env, pathname: str
   return undefined
 }
 
+const routeAsk = (
+  request: Request,
+  route: string,
+  email: string,
+  env: Env,
+  pathname: string,
+): Promise<Response> | undefined => {
+  const unavailableIndex = unavailable(route, "index-unavailable")
+  if (pathname === QUESTIONS_PATH && request.method === "POST") {
+    return plannerFor(env)
+      .then((planner) => askQuestion(request, env, email, { planner }))
+      .catch(unavailableIndex)
+  }
+  if (pathname === QUESTIONS_PATH && request.method === "GET") return recentQuestions(env).catch(unavailableIndex)
+  if (pathname === ANSWERS_PATH && request.method === "POST")
+    return answerGivenPlan(request, env).catch(unavailableIndex)
+  return undefined
+}
+
 const routeUser = (request: Request, route: string, email: string, env: Env): Promise<Response> => {
   const { pathname } = new URL(request.url)
   if (pathname === GAMES_PATH) return routeGames(request, route, env)
   const gamesheet = routeGamesheet(request, route, env, pathname)
   if (gamesheet !== undefined) return gamesheet
+  const asked = routeAsk(request, route, email, env, pathname)
+  if (asked !== undefined) return asked
   const id = GAME_PATH.exec(pathname)?.groups?.["id"]
   if (id === undefined) return Promise.resolve(errorResponse(new NotFound()))
   return env.GAME.getByName(id).fetch(forGame(request, email)).catch(unavailable(route, "game-unavailable"))
