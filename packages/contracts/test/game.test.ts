@@ -1,6 +1,6 @@
 import { Exit, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { Crop, DEFAULT_THRESHOLDS, Game, NewGame, TIMING_PRESETS } from "../src/index.ts"
+import { Crop, DEFAULT_THRESHOLDS, Game, NewGame, Scoresheet, TIMING_PRESETS } from "../src/index.ts"
 
 const codec = Schema.toCodecJson(NewGame)
 const decode = Schema.decodeUnknownExit(codec)
@@ -68,6 +68,39 @@ describe("Game", () => {
     const gamesheet = { gameId: 5001, seasonId: 1001, surfaceId: "771" }
     const encoded = Schema.encodeSync(gameCodec)({ ...decoded, gamesheet })
     expect(Schema.decodeUnknownSync(gameCodec)(encoded).gamesheet).toEqual(gamesheet)
+  })
+})
+
+describe("Scoresheet", () => {
+  const stored = {
+    gamesheetGameId: 5001,
+    seasonId: 1001,
+    fetchedAt: 1,
+    scheduledStart: null,
+    periodMinutes: [20],
+    home: { id: 1, title: "Owls", players: [{ id: 6004, number: 4, name: "Dana Okafor" }] },
+    away: { id: 2, title: "Seals", players: [] },
+    goals: [
+      {
+        key: "g1",
+        team: "away",
+        period: 1,
+        clock: "19:50",
+        scorerId: null,
+        assistIds: [],
+        powerPlay: false,
+        shortHanded: false,
+        emptyNet: false,
+      },
+    ],
+    penalties: [],
+  }
+
+  it("decodes a snapshot stored before on-ice lists and positions existed", () => {
+    const decoded = Schema.decodeUnknownSync(Schema.toCodecJson(Scoresheet))(stored)
+    expect(decoded.goals[0]?.onIceFor).toEqual([])
+    expect(decoded.goals[0]?.onIceAgainst).toEqual([])
+    expect(decoded.home.players[0]?.position).toBeNull()
   })
 })
 

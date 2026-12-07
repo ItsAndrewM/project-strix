@@ -14,7 +14,10 @@
       "visitor": { "id": 9202, "title": "Harbour Seals" }
     },
     "lineups": {
-      "home": { "players": [{ "id": 6004, "number": "4", "firstName": "Dana", "lastName": "Okafor" }], "goalies": [] },
+      "home": {
+        "players": [{ "id": 6004, "number": "4", "firstName": "Dana", "lastName": "Okafor", "position": "  " }],
+        "goalies": []
+      },
       "visitor": { "players": [{ "id": 7009, "number": "9", "firstName": "Sam", "lastName": "Reyes" }], "goalies": [] }
     },
     "boxScore": {
@@ -28,7 +31,8 @@
             "assist2": null,
             "ppg": false,
             "shg": false,
-            "en": false
+            "en": false,
+            "plus": [{ "id": 6004 }, { "id": "6010" }, { "id": null }, null, "x"]
           },
           {
             "period": "so",

@@ -15,17 +15,17 @@
     "lineups": {
       "home": {
         "players": [
-          { "id": 6004, "number": "4", "firstName": "Dana", "lastName": "Okafor" },
-          { "id": 6010, "number": "10", "firstName": "Marcus", "lastName": "Lindqvist" }
+          { "id": 6004, "number": "4", "firstName": "Dana", "lastName": "Okafor", "position": "defence" },
+          { "id": 6010, "number": "10", "firstName": "Marcus", "lastName": "Lindqvist", "position": "forward" }
         ],
-        "goalies": [{ "id": 6030, "number": "30", "firstName": "Theo", "lastName": "Brandt" }]
+        "goalies": [{ "id": 6030, "number": "30", "firstName": "Theo", "lastName": "Brandt", "position": "goalie" }]
       },
       "visitor": {
         "players": [
-          { "id": 7009, "number": "9", "firstName": "Sam", "lastName": "Reyes" },
-          { "id": 7014, "number": "14", "firstName": "Priya", "lastName": "Nair" }
+          { "id": 7009, "number": "9", "firstName": "Sam", "lastName": "Reyes", "position": "forward" },
+          { "id": 7014, "number": "14", "firstName": "Priya", "lastName": "Nair", "position": "defence" }
         ],
-        "goalies": [{ "id": 7031, "number": "31", "firstName": "Jules", "lastName": "Moreau" }]
+        "goalies": [{ "id": 7031, "number": "31", "firstName": "Jules", "lastName": "Moreau", "position": "goalie" }]
       }
     },
     "boxScore": {
@@ -40,7 +40,9 @@
             "assist2": null,
             "ppg": false,
             "shg": false,
-            "en": false
+            "en": false,
+            "plus": [7009, 7014, 7031],
+            "minus": [{ "playerId": 6004 }, { "playerId": 6010 }]
           }
         ]
       },

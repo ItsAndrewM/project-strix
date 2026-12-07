@@ -41,8 +41,8 @@ export const placedScoresheet: PlacedScoresheet = {
     fetchedAt: 0,
     scheduledStart: "2026-12-06T18:00:00",
     periodMinutes: [20, 20, 20],
-    home: { id: 1, title: "Ridge Owls", players: [{ id: 6004, number: 4, name: "Dana Okafor" }] },
-    away: { id: 2, title: "Harbour Seals", players: [{ id: 7009, number: 9, name: "Sam Reyes" }] },
+    home: { id: 1, title: "Ridge Owls", players: [{ id: 6004, number: 4, name: "Dana Okafor", position: "defence" }] },
+    away: { id: 2, title: "Harbour Seals", players: [{ id: 7009, number: 9, name: "Sam Reyes", position: "forward" }] },
     goals: [
       {
         key: "g1",
@@ -54,6 +54,8 @@ export const placedScoresheet: PlacedScoresheet = {
         powerPlay: false,
         shortHanded: false,
         emptyNet: false,
+        onIceFor: [],
+        onIceAgainst: [],
       },
     ],
     penalties: [{ key: "p1", team: "home", period: 1, clock: "19:20", playerId: 6004, label: "Tripping", minutes: 2 }],

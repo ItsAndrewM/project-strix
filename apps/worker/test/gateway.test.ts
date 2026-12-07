@@ -34,8 +34,12 @@ describe("the data gateway client", () => {
         powerPlay: false,
         shortHanded: false,
         emptyNet: false,
+        onIceFor: [7009, 7014, 7031],
+        onIceAgainst: [6004, 6010],
       },
     ])
+    expect(result?.scoresheet.home.players[0]?.position).toBe("defence")
+    expect(result?.scoresheet.home.players.at(-1)?.position).toBe("goalie")
     expect(result?.scoresheet.penalties).toEqual([
       { key: "p1", team: "home", period: 1, clock: "19:20", playerId: 6004, label: "Tripping", minutes: 2 },
     ])
@@ -49,6 +53,8 @@ describe("the data gateway client", () => {
       ["g1", "home", 1, null],
       ["g2", "away", 4, 7009],
     ])
+    expect(goals[0]).toMatchObject({ onIceFor: [6004, 6010], onIceAgainst: [] })
+    expect(result?.scoresheet.home.players).toMatchObject([{ position: null }])
     expect(goals.some((goal) => goal.clock === "04:44")).toBe(false)
     expect(result?.scoresheet.penalties).toEqual([
       { key: "p1", team: "home", period: 2, clock: "10:00", playerId: null, label: "Hooking", minutes: 2 },

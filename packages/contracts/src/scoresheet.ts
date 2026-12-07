@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { JerseyNumber, Level, Side } from "./game.ts"
 
 export const Clock = Schema.String.check(Schema.isPattern(/^\d{1,3}:[0-5]\d$/))
@@ -8,6 +8,7 @@ export const SheetPlayer = Schema.Struct({
   id: Schema.Int,
   number: Schema.NullOr(JerseyNumber),
   name: Schema.String,
+  position: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type SheetPlayer = typeof SheetPlayer.Type
 
@@ -28,6 +29,8 @@ export const SheetGoal = Schema.Struct({
   powerPlay: Schema.Boolean,
   shortHanded: Schema.Boolean,
   emptyNet: Schema.Boolean,
+  onIceFor: Schema.Array(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  onIceAgainst: Schema.Array(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
 })
 export type SheetGoal = typeof SheetGoal.Type
 

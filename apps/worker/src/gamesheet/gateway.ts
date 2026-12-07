@@ -73,9 +73,21 @@ const LineupPlayer = Schema.Struct({
   number: Schema.NullOr(Schema.String),
   firstName: Schema.NullOr(Schema.String),
   lastName: Schema.NullOr(Schema.String),
+  position: Schema.optional(Schema.NullOr(Schema.String)),
 })
 const Lineup = Schema.Struct({ players: Schema.Array(LineupPlayer), goalies: Schema.Array(LineupPlayer) })
 const Team = Schema.Struct({ id: Schema.Int, title: Schema.String })
+const onIceId = Schema.Union([Schema.Int, Schema.String])
+const onIceElement = Schema.Union([
+  onIceId,
+  Schema.Null,
+  Schema.Struct({
+    id: Schema.optional(Schema.NullOr(onIceId)),
+    playerId: Schema.optional(Schema.NullOr(onIceId)),
+  }),
+])
+type OnIceElement = typeof onIceElement.Type
+
 const BoxGoal = Schema.Struct({
   period: Schema.String,
   clockTime: Schema.String,
@@ -85,6 +97,8 @@ const BoxGoal = Schema.Struct({
   ppg: Schema.optional(Schema.NullOr(Schema.Boolean)),
   shg: Schema.optional(Schema.NullOr(Schema.Boolean)),
   en: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  plus: Schema.optional(Schema.NullOr(Schema.Array(onIceElement))),
+  minus: Schema.optional(Schema.NullOr(Schema.Array(onIceElement))),
 })
 const BoxPenalty = Schema.Struct({
   penalized: Schema.optional(
@@ -146,16 +160,24 @@ const periodOf = (raw: string): number | null => {
   return overtime?.[1] === undefined ? null : 3 + Number.parseInt(overtime[1], 10)
 }
 
-const playerOf = (row: LineupRow): SheetPlayer => ({
-  id: row.id,
-  number: row.number !== null && JERSEY.test(row.number) ? Number.parseInt(row.number, 10) : null,
-  name: `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim(),
-})
+const positionOf = (raw: string | null | undefined): string | null => {
+  const trimmed = raw?.trim() ?? ""
+  return trimmed === "" ? null : trimmed
+}
+
+const playerOf =
+  (fallbackPosition: string | null) =>
+  (row: LineupRow): SheetPlayer => ({
+    id: row.id,
+    number: row.number !== null && JERSEY.test(row.number) ? Number.parseInt(row.number, 10) : null,
+    name: `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim(),
+    position: fallbackPosition ?? positionOf(row.position),
+  })
 
 const teamOf = (team: typeof Team.Type, lineup: typeof Lineup.Type) => ({
   id: team.id,
   title: team.title,
-  players: [...lineup.players, ...lineup.goalies].map(playerOf),
+  players: [...lineup.players.map(playerOf(null)), ...lineup.goalies.map(playerOf("goalie"))],
 })
 
 interface Slot<Row> {
@@ -190,6 +212,27 @@ const inGameOrder = <Row>(
   )
 }
 
+const wholeNumberOf = (raw: string | null | undefined): number | null => {
+  const trimmed = raw?.trim() ?? ""
+  return DIGITS.test(trimmed) ? Number.parseInt(trimmed, 10) : null
+}
+
+const playerIdOf = (raw: number | string | null | undefined): number | null =>
+  raw === null || raw === undefined ? null : wholeNumberOf(String(raw))
+
+const isInt = Schema.is(Schema.Int)
+const isText = Schema.is(Schema.String)
+
+const onIceIdOf = (element: OnIceElement | undefined): number | null => {
+  if (element === null || element === undefined) return null
+  if (isInt(element)) return element
+  if (isText(element)) return wholeNumberOf(element)
+  return onIceIdOf(element.id ?? element.playerId)
+}
+
+const onIceOf = (raw: ReadonlyArray<OnIceElement> | null | undefined): ReadonlyArray<number> =>
+  (raw ?? []).map(onIceIdOf).filter((id) => id !== null)
+
 const goalsOf = (home: ReadonlyArray<BoxGoalRow>, visitor: ReadonlyArray<BoxGoalRow>): ReadonlyArray<SheetGoal> =>
   inGameOrder(home, visitor, (row) => row).map(({ side, period, clock, row }, index) => ({
     key: `g${index + 1}`,
@@ -201,15 +244,9 @@ const goalsOf = (home: ReadonlyArray<BoxGoalRow>, visitor: ReadonlyArray<BoxGoal
     powerPlay: row.ppg === true,
     shortHanded: row.shg === true,
     emptyNet: row.en === true,
+    onIceFor: onIceOf(row.plus),
+    onIceAgainst: onIceOf(row.minus),
   }))
-
-const wholeNumberOf = (raw: string | null | undefined): number | null => {
-  const trimmed = raw?.trim() ?? ""
-  return DIGITS.test(trimmed) ? Number.parseInt(trimmed, 10) : null
-}
-
-const playerIdOf = (raw: number | string | null | undefined): number | null =>
-  raw === null || raw === undefined ? null : wholeNumberOf(String(raw))
 
 const labelOf = (raw: string | null | undefined): string | null => {
   const trimmed = raw?.trim() ?? ""
