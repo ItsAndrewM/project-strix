@@ -74,6 +74,12 @@ describe("places scoresheet events from their entries", () => {
       entries: [entry("goal", "home", 3, "00:02", 6016, 765_000)],
       expected: [["g1", { videoMs: 740_000, precisionMs: 60_000 }]],
     },
+    {
+      name: "a clock written without its leading zero",
+      events: [event("g1", "goal", "away", 3, "6:37", 7009)],
+      entries: [entry("goal", "away", 3, "06:37", 7009, 400_000)],
+      expected: [["g1", { videoMs: 375_000, precisionMs: 60_000 }]],
+    },
   ])("$name", ({ events, entries, expected }) => {
     expect(new Map(placeFromEntries(events, entries))).toEqual(new Map(expected))
   })

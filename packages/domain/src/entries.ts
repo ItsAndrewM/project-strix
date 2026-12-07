@@ -1,8 +1,11 @@
 /**
  * Places scoresheet events from the moment each was entered, as read from data inside the video.
- * An event pairs with an unused entry of the same type, team, period and clock; when both carry a
- * player id the ids must agree. Each entry is used once, earliest first.
+ * An event pairs with an unused entry of the same type, team, period and clock (compared in seconds,
+ * since the scoresheet may write `6:37` where the video writes `06:37`); when both carry a player id
+ * the ids must agree. Each entry is used once, earliest first.
  */
+import { clockSeconds } from "./clock.ts"
+
 export interface Entry {
   readonly type: "goal" | "penalty"
   readonly team: "home" | "away"
@@ -28,7 +31,7 @@ const pairs = (event: SheetEvent, entry: Entry): boolean =>
   event.type === entry.type &&
   event.team === entry.team &&
   event.period === entry.period &&
-  event.clock === entry.clock &&
+  clockSeconds(event.clock) === clockSeconds(entry.clock) &&
   (event.playerId === null || entry.playerId === null || event.playerId === entry.playerId)
 
 export const placeFromEntries = (
