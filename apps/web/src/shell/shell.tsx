@@ -14,6 +14,9 @@ export const Shell = () => (
           <Link to="/import" className="hover:text-foreground [&.active]:text-foreground">
             Import
           </Link>
+          <Link to="/ask" className="hover:text-foreground [&.active]:text-foreground">
+            Ask
+          </Link>
         </nav>
       </div>
     </header>

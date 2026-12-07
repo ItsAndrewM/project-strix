@@ -1,7 +1,7 @@
 import { useSeasonGames } from "@/api/seasons.ts"
+import { QueryError } from "@/components/query-error.tsx"
 import { Button } from "@/components/ui/button"
 import { describeError } from "@/lib/describe-error.ts"
-import { QueryError } from "./query-error.tsx"
 import { SeasonGameRow } from "./season-game-row.tsx"
 
 const Message = ({ children }: { readonly children: string }) => (
