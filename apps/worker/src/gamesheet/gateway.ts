@@ -14,7 +14,7 @@ import {
   type Side,
 } from "@strix/contracts"
 import { clockSeconds } from "@strix/domain"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import type { Env } from "../env.ts"
 import { fixtureTransport } from "./fixture-gateway.ts"
 
@@ -80,13 +80,14 @@ const Team = Schema.Struct({ id: Schema.Int, title: Schema.String })
 const onIceId = Schema.Union([Schema.Int, Schema.String])
 const onIceElement = Schema.Union([
   onIceId,
-  Schema.Null,
   Schema.Struct({
-    id: Schema.optional(Schema.NullOr(onIceId)),
-    playerId: Schema.optional(Schema.NullOr(onIceId)),
+    id: Schema.optional(Schema.NullOr(Schema.Unknown)),
+    playerId: Schema.optional(Schema.NullOr(Schema.Unknown)),
   }),
 ])
-type OnIceElement = typeof onIceElement.Type
+const decodeOnIceList = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown))
+const decodeOnIceId = Schema.decodeUnknownOption(onIceId)
+const decodeOnIceElement = Schema.decodeUnknownOption(onIceElement)
 
 const BoxGoal = Schema.Struct({
   period: Schema.String,
@@ -97,8 +98,8 @@ const BoxGoal = Schema.Struct({
   ppg: Schema.optional(Schema.NullOr(Schema.Boolean)),
   shg: Schema.optional(Schema.NullOr(Schema.Boolean)),
   en: Schema.optional(Schema.NullOr(Schema.Boolean)),
-  plus: Schema.optional(Schema.NullOr(Schema.Array(onIceElement))),
-  minus: Schema.optional(Schema.NullOr(Schema.Array(onIceElement))),
+  plus: Schema.optional(Schema.Unknown),
+  minus: Schema.optional(Schema.Unknown),
 })
 const BoxPenalty = Schema.Struct({
   penalized: Schema.optional(
@@ -223,15 +224,23 @@ const playerIdOf = (raw: number | string | null | undefined): number | null =>
 const isInt = Schema.is(Schema.Int)
 const isText = Schema.is(Schema.String)
 
-const onIceIdOf = (element: OnIceElement | undefined): number | null => {
-  if (element === null || element === undefined) return null
-  if (isInt(element)) return element
-  if (isText(element)) return wholeNumberOf(element)
-  return onIceIdOf(element.id ?? element.playerId)
+const idOf = (raw: typeof onIceId.Type): number | null => (isInt(raw) ? raw : wholeNumberOf(raw))
+
+const onIceIdOf = (element: typeof onIceElement.Type): number | null => {
+  if (isInt(element) || isText(element)) return idOf(element)
+  const nested = decodeOnIceId(element.id ?? element.playerId)
+  return Option.isSome(nested) ? idOf(nested.value) : null
 }
 
-const onIceOf = (raw: ReadonlyArray<OnIceElement> | null | undefined): ReadonlyArray<number> =>
-  (raw ?? []).map(onIceIdOf).filter((id) => id !== null)
+const onIceOf = (raw: BoxGoalRow["plus"]): ReadonlyArray<number> => {
+  const list = decodeOnIceList(raw)
+  if (Option.isNone(list)) return []
+  return list.value.flatMap((element) => {
+    const parsed = decodeOnIceElement(element)
+    const id = Option.isSome(parsed) ? onIceIdOf(parsed.value) : null
+    return id === null ? [] : [id]
+  })
+}
 
 const goalsOf = (home: ReadonlyArray<BoxGoalRow>, visitor: ReadonlyArray<BoxGoalRow>): ReadonlyArray<SheetGoal> =>
   inGameOrder(home, visitor, (row) => row).map(({ side, period, clock, row }, index) => ({
