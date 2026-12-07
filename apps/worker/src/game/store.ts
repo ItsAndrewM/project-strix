@@ -147,6 +147,7 @@ export interface RecordingRow {
   readonly wallAtZeroMs: number | null
   readonly gameIdInVideo: number | null
   readonly data: RecordingData
+  readonly attempts: number
 }
 
 export interface EntryRow {
@@ -182,6 +183,11 @@ export const markRecordingData = (sql: SqlStorage, index: number, data: Recordin
   sql.exec("UPDATE recordings SET data = ? WHERE idx = ?", data, index)
 }
 
+export const countDataAttempt = (sql: SqlStorage, index: number): number =>
+  sql
+    .exec<{ attempts: number }>("UPDATE recordings SET attempts = attempts + 1 WHERE idx = ? RETURNING attempts", index)
+    .one().attempts
+
 export const saveRecordings = (sql: SqlStorage, durations: ReadonlyArray<number>): void => {
   sql.exec("DELETE FROM recordings")
   for (const [index, durationMs] of durations.entries()) {
@@ -197,7 +203,8 @@ export const readRecordings = (sql: SqlStorage): ReadonlyArray<RecordingRow> =>
       wall_at_zero_ms: number | null
       game_id_in_video: number | null
       data: RecordingData
-    }>("SELECT idx, duration_ms, wall_at_zero_ms, game_id_in_video, data FROM recordings ORDER BY idx")
+      attempts: number
+    }>("SELECT idx, duration_ms, wall_at_zero_ms, game_id_in_video, data, attempts FROM recordings ORDER BY idx")
     .toArray()
     .map((row) => ({
       index: row.idx,
@@ -205,6 +212,7 @@ export const readRecordings = (sql: SqlStorage): ReadonlyArray<RecordingRow> =>
       wallAtZeroMs: row.wall_at_zero_ms,
       gameIdInVideo: row.game_id_in_video,
       data: row.data,
+      attempts: row.attempts,
     }))
 
 export const saveUnslicedWindow = (sql: SqlStorage, window: Window): boolean =>

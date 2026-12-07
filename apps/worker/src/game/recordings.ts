@@ -1,21 +1,25 @@
 /**
  * The data track of each recording, read one recording at a time on slicer slot 0 beside the range jobs. A recording
- * is `pending` until its job answers, then `done`, `none` (the video carries no data) or `failed` after one retry; a
- * failed recording never stops the others. A job's lines are held until it ends, so an attempt that fails or times out
- * records nothing. `recordData` replaces what a recording contributed, so recording it twice leaves one set of entries.
- * Entry times are made absolute by adding the lengths of the recordings before it. Only one run goes at a time per
- * instance; after an eviction the alarm starts a new run for the recordings still pending.
+ * is `pending` until its job answers, then `done` or `none` (the video carries no data). A read that fails leaves the
+ * recording `pending` and counts the attempt, so the alarm's minute check retries it; the fifth failure marks it
+ * `failed`. A failed recording never stops the others. A job's lines are held until it ends, so an attempt that fails
+ * or times out records nothing. `recordData` replaces what a recording contributed, so recording it twice leaves one
+ * set of entries. Entry times are made absolute by adding the lengths of the recordings before it. Setting a source
+ * gives it a new generation, and a run writes only while the generation it started under is current, so a run that
+ * outlives its source never touches the new source's recordings. Only one run goes at a time per instance; after an
+ * eviction the alarm starts a new run for the recordings still pending.
  */
 import { logDataFailure, logDataRetry } from "../logs.ts"
 import type { DataProgress } from "../slicer/protocol.ts"
 import type { IngestDeps } from "./ingest.ts"
 import { sourcesOf } from "./ranges.ts"
-import { changeGame, markRecordingData, readGame, readRecordings } from "./store.ts"
+import { changeGame, countDataAttempt, markRecordingData, readGame, readRecordings } from "./store.ts"
 
 export const DATA_TIMEOUT_MS = 12 * 60_000
 export const DATA_CHECK_MS = 60_000
 
-const DATA_ATTEMPTS = 2
+const DATA_ATTEMPTS = 5
+const GENERATION_KEY = "source-generation"
 const STARTED = new Set(["slicing", "classifying", "ready"])
 const running = new WeakSet<DurableObjectStorage>()
 
@@ -80,21 +84,32 @@ const readOnce = async (deps: IngestDeps, idx: number): Promise<ReadonlyArray<Da
   return lines
 }
 
+export const renewSourceGeneration = (storage: DurableObjectStorage): void => {
+  storage.kv.put(GENERATION_KEY, crypto.randomUUID())
+}
+
+const generationOf = (storage: DurableObjectStorage): string | null => storage.kv.get<string>(GENERATION_KEY) ?? null
+
 const isPending = (sql: SqlStorage, idx: number): boolean =>
   readRecordings(sql).find((recording) => recording.index === idx)?.data === "pending"
 
-const runRecording = async (deps: IngestDeps, idx: number, attempt: number): Promise<void> => {
-  const { sql } = deps.ctx.storage
+const owns = (storage: DurableObjectStorage, idx: number, generation: string | null): boolean =>
+  generationOf(storage) === generation && isPending(storage.sql, idx)
+
+const runRecording = async (deps: IngestDeps, idx: number): Promise<void> => {
+  const { storage } = deps.ctx
+  const generation = generationOf(storage)
   try {
     const lines = await readOnce(deps, idx)
-    if (isPending(sql, idx)) recordData(sql, idx, lines)
+    if (owns(storage, idx, generation)) recordData(storage.sql, idx, lines)
   } catch (cause) {
-    if (attempt < DATA_ATTEMPTS) {
+    if (!owns(storage, idx, generation)) return
+    if (countDataAttempt(storage.sql, idx) < DATA_ATTEMPTS) {
       logDataRetry(deps.gameId, idx, cause)
-      return runRecording(deps, idx, attempt + 1)
+      return
     }
     logDataFailure(deps.gameId, idx, cause)
-    if (isPending(sql, idx)) markRecordingData(sql, idx, "failed")
+    markRecordingData(storage.sql, idx, "failed")
   }
 }
 
@@ -105,7 +120,7 @@ export const runData = async (deps: IngestDeps): Promise<void> => {
   try {
     for (const { index } of readRecordings(storage.sql)) {
       if (!isPending(storage.sql, index)) continue
-      await runRecording(deps, index, 1)
+      await runRecording(deps, index)
       await deps.publish(["events", "game"])
     }
   } finally {

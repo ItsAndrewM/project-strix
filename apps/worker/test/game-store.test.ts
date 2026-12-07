@@ -97,6 +97,7 @@ describe("the game store", () => {
       { name: "0002-scoresheets" },
       { name: "0003-recordings" },
       { name: "0004-entries" },
+      { name: "0005-recording-attempts" },
     ])
   })
 

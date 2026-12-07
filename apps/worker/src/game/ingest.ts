@@ -14,7 +14,7 @@ import type { Urls } from "../r2/presign.ts"
 import type { Slicer } from "../slicer/slicer.ts"
 import type { Publish } from "./publish.ts"
 import { queueRanges, runRanges, SLICING_CHECK_MS } from "./ranges.ts"
-import { runData } from "./recordings.ts"
+import { renewSourceGeneration, runData } from "./recordings.ts"
 import { changeGame, forgetClips, readGame, saveRecordings } from "./store.ts"
 
 export interface ActiveJob {
@@ -123,6 +123,7 @@ export const setSource = async (deps: IngestDeps, urls: ReadonlyArray<string>): 
   const { storage } = deps.ctx
   if (!SOURCE_SETTABLE.has(existingGame(storage.sql).status)) throw invalid("status")
   await forgetAttempt(deps)
+  renewSourceGeneration(storage)
   const attempt: ProbeAttempt = { id: crypto.randomUUID(), probingSince: Date.now() }
   storage.kv.put(PROBE_KEY, attempt)
   changeGame(storage.sql, (game) => ({

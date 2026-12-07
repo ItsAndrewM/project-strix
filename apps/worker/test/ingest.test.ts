@@ -3,7 +3,7 @@ import { rangesFor, windowsFor } from "@strix/domain"
 import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameDO } from "../src/game/game-do.ts"
-import { type IngestDeps, PROBE_KEY, PROBE_TIMED_OUT, PROBE_TIMEOUT_MS, setSource } from "../src/game/ingest.ts"
+import { type IngestDeps, PROBE_KEY, PROBE_TIMED_OUT, PROBE_TIMEOUT_MS, setSource, start } from "../src/game/ingest.ts"
 import {
   NO_CAPACITY,
   NO_CLIPS,
@@ -13,6 +13,7 @@ import {
   RANGE_TIMEOUT_MS,
 } from "../src/game/progress.ts"
 import { checkRanges, queueRanges, runRanges } from "../src/game/ranges.ts"
+import { checkData } from "../src/game/recordings.ts"
 import { markRecordingData, readGame, readRecordings, saveClip, saveGame } from "../src/game/store.ts"
 import { listGames } from "../src/games-index/games-index.ts"
 import { urlsFor } from "../src/r2/presign.ts"
@@ -919,6 +920,46 @@ describe("a slicer with no capacity", () => {
     expect(await rangesOf(id)).toMatchObject({ 0: { status: "failed", attempts: 3, strikes: 3, reason: NO_CAPACITY } })
     expect(game).toMatchObject({ status: "failed", failure: "no slicer capacity: try again in a few minutes" })
     expect(consoleError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ event: "range-failed", gameId: id }))
+  })
+})
+
+describe("a recording's data read", () => {
+  const recordingOf = (id: string) =>
+    runInDurableObject(env.GAME.getByName(id), (_instance, state) => readRecordings(state.storage.sql)[0])
+
+  const readTo = (id: string, expected: { data: string; attempts: number }) =>
+    vi.waitFor(async () => expect(await recordingOf(id)).toMatchObject(expected), { timeout: 3_000, interval: 25 })
+
+  const alarmedBy = (id: string, slicer: Slicer) =>
+    runInDurableObject(env.GAME.getByName(id), async (instance, state) => {
+      await state.storage.deleteAlarm()
+      await checkData(depsWith(instance, state, id, slicer))
+      return state.storage.getAlarm()
+    })
+
+  it("a recording whose data read keeps failing is retried from the alarm and then failed", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    spySends()
+    const id = await probed()
+    const fixture = fixtureSlicer(env.BUCKET)
+    const noData: Slicer = {
+      probe: (req) => fixture.probe(req),
+      data: () => Promise.reject(new Error("slicer /data answered 503: There is no Container instance available")),
+      slice: (req, onProgress) => fixture.slice(req, onProgress),
+    }
+    await runInDurableObject(env.GAME.getByName(id), (instance, state) =>
+      start(depsWith(instance, state, id, noData), null),
+    )
+    await readTo(id, { data: "pending", attempts: 1 })
+
+    for (const attempts of [2, 3, 4]) {
+      expect(await alarmedBy(id, noData)).not.toBeNull()
+      await readTo(id, { data: "pending", attempts })
+    }
+    expect(await alarmedBy(id, noData)).not.toBeNull()
+    await readTo(id, { data: "failed", attempts: 5 })
+    expect(await alarmedBy(id, noData)).toBeNull()
   })
 })
 
