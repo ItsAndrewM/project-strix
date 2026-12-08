@@ -87,6 +87,26 @@ describe("GameBody", () => {
     renderBody({ ...failedGame, status: "created", failure: null, source: null, durationMs: null }, probing)
     expect(screen.getByText("No video yet")).toBeTruthy()
     expect(screen.getByLabelText("Video URLs")).toBeTruthy()
+    expect(screen.queryByRole("link", { name: "Open on LiveBarn" })).toBeNull()
+  })
+
+  it("points an imported game waiting for video at its time on LiveBarn", () => {
+    renderBody(
+      {
+        ...failedGame,
+        mode: "scoresheet",
+        status: "created",
+        failure: null,
+        source: null,
+        durationMs: null,
+        gamesheet: { gameId: 3073879, seasonId: 15566, surfaceId: "71", scheduledStart: "2026-12-05T18:30:00" },
+      },
+      probing,
+    )
+    expect(screen.getByRole("link", { name: "Open on LiveBarn" }).getAttribute("href")).toBe(
+      "https://livebarn.com/en/video/71/2026-12-05/18:30",
+    )
+    expect(screen.getByLabelText("Video URLs")).toBeTruthy()
   })
 
   it("refuses a URL that isn't http or https without asking the server", async () => {
