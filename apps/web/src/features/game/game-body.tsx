@@ -1,6 +1,7 @@
 import type { Game } from "@strix/contracts"
 import { Dashboard } from "./dashboard.tsx"
 import { GameNotice } from "./game-notice.tsx"
+import { NoVideoNotice } from "./no-video-notice.tsx"
 import { ResourceForm } from "./resource-form.tsx"
 import { StartPanel } from "./start-panel.tsx"
 
@@ -24,13 +25,7 @@ const WrongVideo = ({ game }: { readonly game: Game }) =>
 export const GameBody = ({ game }: { readonly game: Game }) => {
   switch (game.status) {
     case "created":
-      return game.durationMs === null ? (
-        <GameNotice title="No video yet" action={<ResourceForm gameId={game.id} />}>
-          Give this game a video source to begin.
-        </GameNotice>
-      ) : (
-        <StartPanel game={game} />
-      )
+      return game.durationMs === null ? <NoVideoNotice game={game} /> : <StartPanel game={game} />
     case "probing":
       return <GameNotice title="Reading the video…">Strix is probing the source for its length and a frame.</GameNotice>
     case "failed":
